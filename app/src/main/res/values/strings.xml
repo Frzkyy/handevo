@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Monitor Kebersihan Tangan</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">Ringkasan</string>
+    <string name="nav_monitoring">Observasi</string>
+    <string name="nav_personnel">Tenaga Kesehatan</string>
+    <string name="nav_history">Riwayat</string>
+    <string name="nav_reports">Laporan</string>
+    <string name="nav_settings">Pengaturan</string>
+    <string name="action_back">Kembali</string>
+
+    <!-- Common -->
+    <string name="action_save">Simpan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_close">Tutup</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_edit">Ubah</string>
+    <string name="action_undo">Urungkan</string>
+    <string name="action_retry">Coba lagi</string>
+    <string name="action_clear">Hapus teks</string>
+    <string name="action_add">Tambah</string>
+    <string name="action_confirm">Konfirmasi</string>
+    <string name="action_search">Cari</string>
+    <string name="label_all">Semua</string>
+    <string name="label_anonymous">Tanpa nama</string>
+    <string name="label_active">Aktif</string>
+    <string name="label_inactive">Nonaktif</string>
+    <string name="label_yes">Ya</string>
+    <string name="label_no">Tidak</string>
+    <string name="label_not_applicable">Tidak Berlaku</string>
+    <string name="label_loading">Memuat data…</string>
+    <string name="error_generic">Terjadi kesalahan. Silakan coba lagi.</string>
+
+    <!-- Professions -->
+    <string name="profession_doctor">Dokter</string>
+    <string name="profession_nurse">Perawat</string>
+    <string name="profession_student">Mahasiswa</string>
+    <string name="profession_other">Profesi Lainnya</string>
+    <string name="profession_detail_label">Keterangan profesi (opsional)</string>
+    <string name="profession_detail_hint">Misalnya: Bidan, Apoteker, Fisioterapis</string>
+
+    <!-- WHO Five Moments -->
+    <string name="moment_1_title">Sebelum kontak pasien</string>
+    <string name="moment_1_desc">Sebelum menyentuh pasien secara fisik.</string>
+    <string name="moment_2_title">Sebelum tindakan aseptik</string>
+    <string name="moment_2_desc">Sebelum melakukan prosedur bersih atau aseptik.</string>
+    <string name="moment_3_title">Setelah risiko cairan tubuh</string>
+    <string name="moment_3_desc">Setelah kemungkinan terpapar cairan tubuh pasien.</string>
+    <string name="moment_4_title">Setelah kontak pasien</string>
+    <string name="moment_4_desc">Setelah menyentuh pasien secara fisik.</string>
+    <string name="moment_5_title">Setelah kontak lingkungan pasien</string>
+    <string name="moment_5_desc">Setelah menyentuh area sekitar pasien.</string>
+
+    <!-- Methods & Compliance -->
+    <string name="method_handrub">Handrub (alkohol)</string>
+    <string name="method_soap_water">Sabun dan air</string>
+    <string name="method_not_applicable">Tidak berlaku</string>
+    <string name="status_compliant">Patuh</string>
+    <string name="status_non_compliant">Tidak Patuh</string>
+    <string name="gloves_yes">Ya, memakai sarung tangan</string>
+    <string name="gloves_no">Tidak memakai sarung tangan</string>
+    <string name="gloves_na">Tidak berlaku</string>
+
+    <!-- Period Filters -->
+    <string name="period_today">Hari ini</string>
+    <string name="period_week">Minggu ini</string>
+    <string name="period_month">Bulan ini</string>
+    <string name="period_year">Tahun ini</string>
+    <string name="period_all_time">Semua waktu</string>
+    <string name="period_custom">Rentang khusus</string>
+    <string name="period_start_date">Tanggal mulai</string>
+    <string name="period_end_date">Tanggal selesai</string>
+    <string name="period_apply">Terapkan</string>
+    <string name="period_custom_invalid">Tanggal mulai tidak boleh melewati tanggal selesai.</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">Ringkasan Kepatuhan</string>
+    <string name="dashboard_total_opportunities">Total Peluang</string>
+    <string name="dashboard_compliant">Patuh</string>
+    <string name="dashboard_non_compliant">Tidak Patuh</string>
+    <string name="dashboard_compliance_rate">Tingkat Kepatuhan</string>
+    <string name="dashboard_by_moment">Kepatuhan per WHO Moment</string>
+    <string name="dashboard_by_profession">Kepatuhan per Profesi</string>
+    <string name="dashboard_methods">Distribusi Metode</string>
+    <string name="dashboard_methods_note">Persentase dihitung dari observasi yang melakukan kebersihan tangan.</string>
+    <string name="dashboard_gloves">Penggunaan Sarung Tangan</string>
+    <string name="dashboard_gloves_note">Persentase Ya/Tidak dihitung tanpa memasukkan \"Tidak Berlaku\". Sarung tangan tidak menggantikan kebersihan tangan.</string>
+    <string name="dashboard_trends">Tren Kepatuhan</string>
+    <string name="dashboard_empty_title">Tidak ada data untuk periode yang dipilih</string>
+    <string name="dashboard_empty_subtitle">Mulai catat observasi kebersihan tangan untuk melihat statistik di sini.</string>
+    <string name="dashboard_empty_cta">Mulai Observasi</string>
+
+    <!-- Monitoring -->
+    <string name="monitoring_title">Catat Observasi</string>
+    <string name="monitoring_edit_title">Ubah Observasi</string>
+    <string name="monitoring_today_count">%1$d observasi hari ini</string>
+    <string name="monitoring_step_profession">1. Profesi (wajib)</string>
+    <string name="monitoring_step_name">2. Nama orang (opsional)</string>
+    <string name="monitoring_name_label">Nama orang (opsional)</string>
+    <string name="monitoring_name_helper">Tidak tahu namanya? Lewati saja.</string>
+    <string name="monitoring_skip_name">Lewati nama</string>
+    <string name="monitoring_name_skipped">Observasi akan disimpan tanpa nama.</string>
+    <string name="monitoring_change_name">Isi nama</string>
+    <string name="monitoring_match_exact_title">Ditemukan nama yang sama</string>
+    <string name="monitoring_match_exact_multi_title">Ada beberapa orang dengan nama sama. Pilih yang sesuai:</string>
+    <string name="monitoring_match_fuzzy_title">Mungkin orang yang sama?</string>
+    <string name="monitoring_match_yes">Ya, orang ini</string>
+    <string name="monitoring_match_no">Bukan, orang lain</string>
+    <string name="monitoring_register_new">Catat sebagai orang baru</string>
+    <string name="monitoring_selected_person">Terhubung ke: %1$s</string>
+    <string name="monitoring_new_person_badge">Akan dicatat sebagai orang baru: %1$s</string>
+    <string name="monitoring_unconfirmed_name_hint">Pilih salah satu saran, pilih \"Catat sebagai orang baru\", atau tekan \"Lewati nama\".</string>
+    <string name="monitoring_step_moment">3. Momen Kebersihan Tangan (WHO)</string>
+    <string name="monitoring_step_performed">4. Kebersihan tangan dilakukan?</string>
+    <string name="monitoring_performed_yes">Ya, Dilakukan</string>
+    <string name="monitoring_performed_no">Tidak Dilakukan</string>
+    <string name="monitoring_step_method">5. Metode yang digunakan</string>
+    <string name="monitoring_method_na_info">Metode otomatis \"Tidak berlaku\" karena kebersihan tangan tidak dilakukan.</string>
+    <string name="monitoring_step_gloves">6. Menggunakan sarung tangan?</string>
+    <string name="monitoring_gloves_reminder">Sarung tangan tidak menggantikan kebersihan tangan.</string>
+    <string name="monitoring_step_notes">7. Catatan (opsional)</string>
+    <string name="monitoring_notes_label">Catatan observasi (tanpa nama/data pasien)</string>
+    <string name="monitoring_save_button">Simpan Observasi</string>
+    <string name="monitoring_update_button">Simpan Perubahan</string>
+    <string name="monitoring_saving">Menyimpan…</string>
+    <string name="monitoring_saved_title">Observasi berhasil disimpan</string>
+    <string name="monitoring_saved_update">Perubahan observasi berhasil disimpan</string>
+    <string name="monitoring_record_another">Catat Observasi Lagi</string>
+    <string name="monitoring_error_profession">Pilih profesi terlebih dahulu.</string>
+    <string name="monitoring_error_moment">Pilih salah satu dari 5 momen WHO.</string>
+    <string name="monitoring_error_performed">Pilih apakah kebersihan tangan dilakukan atau tidak.</string>
+    <string name="monitoring_error_method">Pilih metode (Handrub atau Sabun dan air).</string>
+    <string name="monitoring_error_gloves">Pilih status penggunaan sarung tangan.</string>
+    <string name="monitoring_error_notes_length">Catatan maksimal %1$d karakter.</string>
+    <string name="monitoring_error_name_confirmation">Konfirmasi nama orang yang ditemukan, catat sebagai orang baru, atau lewati nama.</string>
+    <string name="monitoring_error_no_patient_data">Jangan masukkan data pribadi pasien pada catatan atau nama.</string>
+    <string name="monitoring_edit_date_label">Tanggal dan waktu observasi asli dipertahankan: %1$s</string>
+
+    <!-- Personnel -->
+    <string name="personnel_title">Tenaga Kesehatan</string>
+    <string name="personnel_search_hint">Cari nama tenaga kesehatan…</string>
+    <string name="personnel_show_inactive">Tampilkan nonaktif</string>
+    <string name="personnel_add">Tambah Tenaga Kesehatan</string>
+    <string name="personnel_edit">Ubah Data</string>
+    <string name="personnel_name_label">Nama lengkap</string>
+    <string name="personnel_name_error_blank">Nama tidak boleh kosong.</string>
+    <string name="personnel_deactivate">Nonaktifkan</string>
+    <string name="personnel_reactivate">Aktifkan kembali</string>
+    <string name="personnel_deactivate_title">Nonaktifkan tenaga kesehatan?</string>
+    <string name="personnel_deactivate_message">%1$s akan disembunyikan dari daftar aktif. Seluruh riwayat observasi sebelumnya tetap tersimpan.</string>
+    <string name="personnel_observation_count">%1$d observasi</string>
+    <string name="personnel_alias_count">%1$d variasi nama</string>
+    <string name="personnel_empty_title">Belum ada tenaga kesehatan</string>
+    <string name="personnel_empty_subtitle">Tambahkan nama tenaga kesehatan yang sering diamati, atau tetap catat observasi tanpa nama.</string>
+    <string name="personnel_empty_search">Tidak ada tenaga kesehatan yang cocok dengan pencarian.</string>
+    <string name="personnel_saved">Data tenaga kesehatan disimpan.</string>
+
+    <!-- History -->
+    <string name="history_title">Riwayat Observasi</string>
+    <string name="history_prev_day">Hari sebelumnya</string>
+    <string name="history_next_day">Hari berikutnya</string>
+    <string name="history_go_today">Hari ini</string>
+    <string name="history_pick_date">Pilih tanggal</string>
+    <string name="history_search_hint">Cari nama, profesi, atau catatan…</string>
+    <string name="history_daily_summary">%1$d observasi • %2$d patuh • %3$d tidak patuh</string>
+    <string name="history_empty_title">Belum ada observasi pada tanggal ini</string>
+    <string name="history_empty_subtitle">Pergantian hari hanya mengganti tampilan tanggal. Data sebelumnya tetap aman tersimpan.</string>
+    <string name="history_empty_cta">Catat Observasi</string>
+    <string name="history_delete_title">Hapus observasi ini?</string>
+    <string name="history_delete_message">Observasi akan dihapus dari daftar dan ringkasan. Anda masih bisa mengurungkannya segera setelah menghapus.</string>
+    <string name="history_deleted_undo">Observasi dihapus.</string>
+    <string name="history_no_patient_notice">Tidak ada data pasien yang dicatat dalam aplikasi ini.</string>
+
+    <!-- Reports -->
+    <string name="reports_title">Laporan Excel (.xlsx)</string>
+    <string name="reports_subtitle">Pilih periode laporan untuk melihat ringkasan dan menyimpan berkas Excel.</string>
+    <string name="reports_preview_title">Pratinjau Isi Laporan</string>
+    <string name="reports_sheets_title">Isi 5 lembar kerja:</string>
+    <string name="reports_sheet_1">1. Ringkasan (KPI, per Momen, Profesi, Metode, Sarung Tangan)</string>
+    <string name="reports_sheet_2">2. Detail Observasi (1 baris per peluang observasi)</string>
+    <string name="reports_sheet_3">3. Rekap Tenaga Kesehatan (termasuk observasi tanpa nama)</string>
+    <string name="reports_sheet_4">4. Rekap Five Moments</string>
+    <string name="reports_sheet_5">5. Metode dan Sarung Tangan (dengan penyebut yang jelas)</string>
+    <string name="reports_save_button">Simpan File Excel (.xlsx)</string>
+    <string name="reports_share_button">Bagikan File Excel</string>
+    <string name="reports_exporting">Menyiapkan dan memvalidasi file Excel…</string>
+    <string name="reports_success_saved">File Excel berhasil disimpan dan tervalidasi: %1$s</string>
+    <string name="reports_success_shared">File Excel siap dibagikan: %1$s</string>
+    <string name="reports_cancelled">Penyimpanan file dibatalkan.</string>
+    <string name="reports_error_save">File tidak dapat disimpan. Periksa lokasi penyimpanan dan coba lagi.</string>
+    <string name="reports_error_no_app">Tidak ada aplikasi untuk membagikan file ini.</string>
+    <string name="reports_empty_notice">Periode ini belum memiliki observasi. File Excel tetap dapat diekspor sebagai laporan kosong yang valid.</string>
+    <string name="reports_identity_hint">Nama rumah sakit, unit, atau pengamat dapat diatur di Pengaturan.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_report_identity_title">Identitas Laporan (Opsional)</string>
+    <string name="settings_hospital_name">Nama Rumah Sakit</string>
+    <string name="settings_unit_name">Unit / Ruangan</string>
+    <string name="settings_observer_name">Nama Pengamat</string>
+    <string name="settings_timezone_title">Zona Waktu Pemantauan</string>
+    <string name="settings_timezone_helper">Tanggal harian dan periode laporan dihitung berdasarkan zona waktu ini. Data asli disimpan dalam UTC.</string>
+    <string name="settings_saved">Pengaturan berhasil disimpan.</string>
+    <string name="settings_privacy_title">Privasi &amp; Data Lokal</string>
+    <string name="settings_privacy_body">Aplikasi ini bekerja 100% offline. Tidak ada data pasien yang dikumpulkan, tidak ada akun, dan tidak ada pengiriman data ke internet. Pergantian tanggal tidak pernah menghapus riwayat observasi.</string>
+    <string name="settings_clinical_note_title">Validasi Klinis PPI</string>
+    <string name="settings_clinical_note_body">Definisi WHO Five Moments dan rumus kepatuhan perlu divalidasi oleh tim PPI rumah sakit sebelum penggunaan produksi.</string>
+    <string name="settings_version">Versi aplikasi: %1$s</string>
+</resources>

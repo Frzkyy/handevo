@@ -1,0 +1,22 @@
+# Built application files
+*.apk
+*.aab
+*.dex
+
+# Gradle
+.gradle/
+build/
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.DS_Store
+
+# Keystores & secrets
+*.jks
+*.keystore
+signing.properties
+
+# Generated test exports
+*.xlsx

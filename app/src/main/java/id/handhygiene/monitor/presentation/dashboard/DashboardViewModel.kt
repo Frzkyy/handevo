@@ -1,0 +1,140 @@
+package id.handhygiene.monitor.presentation.dashboard
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
+import id.handhygiene.monitor.domain.calculator.ComplianceReport
+import id.handhygiene.monitor.domain.model.ReportPeriodType
+import id.handhygiene.monitor.domain.model.TimeRange
+import id.handhygiene.monitor.domain.repository.ObservationRepository
+import id.handhygiene.monitor.domain.repository.SettingsRepository
+import id.handhygiene.monitor.domain.time.PeriodBoundaryCalculator
+import id.handhygiene.monitor.domain.time.TimeProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
+
+data class DashboardUiState(
+    val selectedPeriod: ReportPeriodType = ReportPeriodType.TODAY,
+    val customStart: LocalDate = LocalDate.now(),
+    val customEnd: LocalDate = LocalDate.now(),
+    val periodLabel: String = "",
+    val report: ComplianceReport? = null,
+    val isLoading: Boolean = true,
+    val errorMessage: String? = null,
+    val showCustomDialog: Boolean = false
+)
+
+private data class PeriodSelection(
+    val type: ReportPeriodType,
+    val customStart: LocalDate,
+    val customEnd: LocalDate,
+    val zoneId: ZoneId,
+    val refreshToken: Long
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DashboardViewModel(
+    private val observationRepository: ObservationRepository,
+    private val settingsRepository: SettingsRepository,
+    private val timeProvider: TimeProvider
+) : ViewModel() {
+
+    private val initialZone = ZoneId.of("Asia/Jakarta")
+    private val todayInit = timeProvider.today(initialZone)
+
+    private val periodTypeFlow = MutableStateFlow(ReportPeriodType.TODAY)
+    private val customRangeFlow = MutableStateFlow(todayInit to todayInit)
+    private val zoneFlow = MutableStateFlow(initialZone)
+    private val refreshFlow = MutableStateFlow(0L)
+
+    private val _uiState = MutableStateFlow(
+        DashboardUiState(customStart = todayInit, customEnd = todayInit)
+    )
+    val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            settingsRepository.settingsFlow.collect { settings ->
+                zoneFlow.value = PeriodBoundaryCalculator.safeZoneId(settings.timeZoneId)
+            }
+        }
+
+        viewModelScope.launch {
+            combine(periodTypeFlow, customRangeFlow, zoneFlow, refreshFlow) { type, custom, zone, token ->
+                PeriodSelection(type, custom.first, custom.second, zone, token)
+            }
+                .flatMapLatest { sel ->
+                    val referenceDate = timeProvider.today(sel.zoneId)
+                    val range: TimeRange = PeriodBoundaryCalculator.calculate(
+                        periodType = sel.type,
+                        referenceDate = referenceDate,
+                        zoneId = sel.zoneId,
+                        customStart = sel.customStart,
+                        customEnd = sel.customEnd
+                    )
+                    observationRepository.observeInRange(range).combine(MutableStateFlow(range to sel)) { rows, pair ->
+                        Triple(rows, pair.first, pair.second)
+                    }
+                }
+                .catch { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
+                .collect { (rows, range, sel) ->
+                    val report = ComplianceCalculator.calculate(rows, range, sel.zoneId)
+                    _uiState.update {
+                        it.copy(
+                            selectedPeriod = sel.type,
+                            customStart = sel.customStart,
+                            customEnd = sel.customEnd,
+                            periodLabel = PeriodBoundaryCalculator.formatPeriodLabel(range),
+                            report = report,
+                            isLoading = false,
+                            errorMessage = null
+                        )
+                    }
+                }
+        }
+    }
+
+    fun onRefreshDateBoundary() {
+        refreshFlow.value = System.nanoTime()
+    }
+
+    fun onPeriodSelected(period: ReportPeriodType) {
+        if (period == ReportPeriodType.CUSTOM) {
+            _uiState.update { it.copy(showCustomDialog = true) }
+        } else {
+            periodTypeFlow.value = period
+        }
+    }
+
+    fun onDismissCustomDialog() {
+        _uiState.update { it.copy(showCustomDialog = false) }
+    }
+
+    fun onApplyCustomRange(start: LocalDate, end: LocalDate) {
+        customRangeFlow.value = start to end
+        periodTypeFlow.value = ReportPeriodType.CUSTOM
+        _uiState.update { it.copy(showCustomDialog = false) }
+    }
+
+    class Factory(
+        private val observationRepository: ObservationRepository,
+        private val settingsRepository: SettingsRepository,
+        private val timeProvider: TimeProvider
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            DashboardViewModel(observationRepository, settingsRepository, timeProvider) as T
+    }
+}
