@@ -11,7 +11,7 @@
 <p align="center">
   <strong>Versi:</strong> 2.0.0 &nbsp;|&nbsp;
   <strong>Platform:</strong> Android 8.0+ (API 26–35) &nbsp;|&nbsp;
-  <strong>Mode:</strong> 100% Offline &nbsp;|&nbsp;
+  <strong>Mode:</strong> 100% Offline
 </p>
 
 <p align="center">
