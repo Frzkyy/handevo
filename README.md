@@ -1,169 +1,178 @@
-# Hand Hygiene Monitor
+<p align="center">
+  <img src="docs/assets/handevo-logo.png" alt="Handevo Logo" width="220" />
+</p>
 
-Aplikasi Android **offline-first** untuk mencatat, memantau, menganalisis, dan mengekspor laporan observasi kepatuhan kebersihan tangan (*hand hygiene*) tenaga kesehatan di rumah sakit dalam format Excel (`.xlsx`).
+<h1 align="center">Handevo</h1>
 
-> **Catatan singkat:** Dirancang khusus agar mudah dibaca & dioperasikan oleh pengamat non-teknis (bahasa Indonesia, teks ≥ 16sp, tombol ≥ 48dp), **100% tanpa internet**, dan **tanpa menyimpan data identitas pasien**.
+<p align="center">
+  Aplikasi Android <strong>offline-first</strong> untuk evaluasi dan pemantauan kepatuhan kebersihan tangan (<em>hand hygiene</em>) tenaga kesehatan, lengkap dengan visualisasi grafik dan ekspor laporan Excel (<code>.xlsx</code>).
+</p>
+
+<p align="center">
+  <strong>Versi:</strong> 2.0.0 &nbsp;|&nbsp;
+  <strong>Platform:</strong> Android 8.0+ (API 26–35) &nbsp;|&nbsp;
+  <strong>Mode:</strong> 100% Offline &nbsp;|&nbsp;
+  <strong>Oleh:</strong> Said Fairuz Zacky
+</p>
 
 ---
 
-## Unduh & Install APK
+## Unduh APK
 
-File APK siap pakai tersedia di folder [`releases/`](releases/):
-
-| Atribut | Nilai |
+| Atribut | Detail |
 |---|---|
-| **File APK** | [`releases/HandHygieneMonitor-v1.1.0.apk`](releases/HandHygieneMonitor-v1.1.0.apk) |
-| **Versi Aplikasi** | `1.1.0` (`versionCode: 2`) |
-| **Ukuran** | `17.34 MB` (`18,179,879` bytes) |
+| **File APK** | [`releases/Handevo-v2.0.0.apk`](releases/Handevo-v2.0.0.apk) |
+| **Versi** | `2.0.0` (`versionCode: 6`) |
+| **Ukuran File** | `17.91 MB` (`18,777,598` bytes) |
 | **Package ID** | `id.handhygiene.monitor` |
-| **Tipe Build** | Debug lokal (siap install langsung / uji lapangan) |
-| **SHA-256** | `838F006FF15B79C3EC57648054826F196D5B3B63DCE643111C65FB9467D4AFBE` |
+| **SHA-256** | `F6242F113B9D555BDECDDF97F8C4CDBA6EA64539DC536C9AE9C9C12EF980F2C2` |
 
-*(Tips untuk GitHub: file ini berukuran 17.34 MB, jadi bisa langsung di-commit di folder `releases/` atau diunggah ulang ke tab **Releases** di GitHub.)*
-
-### Cara Install di HP Android
-1. Unduh atau salin `HandHygieneMonitor-v1.1.0.apk` ke HP Android (mis. folder `Download/My App`).
-2. Buka **File Manager** → ketuk file `.apk` tersebut.
-3. Jika muncul peringatan izin instalasi dari sumber tidak dikenal, pilih **Izinkan / Tetap install**.
-4. Saat memperbarui dari `v1.0.0` ke `v1.1.0`, **seluruh data lama tetap aman** (migrasi otomatis `v1 → v2`, tanpa menghapus histori).
+### Cara Install di Android
+1. Unduh file [`Handevo-v2.0.0.apk`](releases/Handevo-v2.0.0.apk) ke perangkat Android.
+2. Buka **File Manager** → temukan file `Handevo-v2.0.0.apk` → ketuk untuk menginstal.
+3. Jika diminta izin **Instal aplikasi tidak dikenal**, aktifkan lalu lanjutkan instalasi.
+4. Jika memperbarui dari versi sebelumnya (`1.x`), data lama tetap tersimpan aman (migrasi database non-destruktif).
 
 ---
 
-## Kebutuhan Sistem (Android)
+## Kebutuhan Sistem
 
-| Kebutuhan | Keterangan |
+| Kebutuhan | Spesifikasi |
 |---|---|
-| **Versi Android Minimum** | **Android 8.0 Oreo (API 26)** ke atas |
-| **Target / Compile SDK** | **Android 15 (API 35)** |
-| **Koneksi Internet** | **Tidak diperlukan** (tidak meminta izin `INTERNET`) |
+| **Android Minimum** | Android 8.0 Oreo (**API 26**) |
+| **Target / Compile SDK** | Android 15 (**API 35**) |
+| **Koneksi Internet** | Tidak diperlukan (tanpa izin `INTERNET`) |
 | **Akun / Login** | Tidak diperlukan |
-| **Ruang Penyimpanan** | ± 50 MB untuk aplikasi & database lokal (lebih disarankan jika menyimpan banyak cadangan/laporan Excel) |
-| **Izin Aplikasi** | Tanpa izin berbahaya. Penyimpanan file Excel/backup memakai Android Storage Access Framework (SAF). |
-| **Zona Waktu Default** | `Asia/Jakarta` (WIB) — dapat diubah ke WITA/WIT/UTC di **Pengaturan** |
+| **Ruang Penyimpanan** | ± 50 MB (disarankan lebih untuk cadangan data & laporan Excel) |
+| **Zona Waktu Default** | `Asia/Jakarta` (WIB) — dapat diubah ke WITA, WIT, atau UTC di **Pengaturan** |
 
 ---
 
 ## Fitur Utama
 
-- **Observasi WHO Five Moments (Multi-Momen)**
-  - Profesi wajib (`Dokter`, `Perawat`, `Mahasiswa`, `Profesi Lainnya`); nama orang **opsional** dengan tombol **`Lewati nama`**.
-  - Saran nama otomatis langsung saat mengetik (*autocomplete dropdown*, mis. mengetik `dr n` memunculkan `dr. Nurhadi`), *scoped* per profesi, tanpa *auto-merge*.
-  - Checkbox multi-pilih untuk **5 Momen WHO** lengkap dengan tombol **`Pilih semua`** dan **`Hapus semua`**.
-  - Metode kebersihan tangan memiliki opsi **`Handrub (alkohol)`**, **`Sabun dan air`**, dan **`[Tidak ada]`**:
-    - Jika **≥ 1 momen dicentang** → wajib memilih `Handrub` atau `Sabun dan air`.
-    - Jika **0 momen dicentang** → metode boleh kosong / `[Tidak ada]` (evaluasi 0/5 Tidak Patuh).
-  - **Dialog Konfirmasi / Rekapitulasi** sebelum simpan agar pengguna dapat memeriksa ulang seluruh pilihan dan mencegah salah tekan.
-- **Manajemen Tenaga Kesehatan**
-  - Daftar dinamis (tambah, ubah, cari, filter profesi, nonaktifkan/aktifkan kembali).
-  - Menonaktifkan tenaga kesehatan **tidak pernah menghapus** riwayat observasi lama.
+- **Beranda (Ringkasan & Grafik)**
+  - Kartu KPI: **Total Tenkes**, **Tingkat Kepatuhan**, **Patuh**, dan **Tidak Patuh**.
+  - Filter periode: *Hari ini*, *Minggu ini*, *Bulan ini*, *Tahun ini*, *Semua waktu*, dan *Rentang khusus*.
+  - Tampilan berdampingan **`Proporsi | Trend`** (**Pie Chart | Trend Line Chart**) untuk:
+    1. Total kepatuhan semua profesi.
+    2. 5 Momen Kebersihan Tangan WHO (dengan format ringkas `X/Y patuh`).
+    3. Distribusi metode (`Handrub`, `Sabun dan air`, `Tidak ada`).
+    4. Distribusi penggunaan sarung tangan (`Ya`, `Tidak`, `Tidak Berlaku`).
+    5. Analisis interaktif per profesi (`Dokter`, `Perawat`, `Mahasiswa`, `Profesi Lainnya`).
+  - Tombol **`(i)` Tentang Aplikasi** menampilkan logo Handevo, nama aplikasi, versi saat ini, dan pembuat.
+- **Catat Observasi (6 Langkah)**
+  1. Pilih **Profesi** (wajib).
+  2. Isi **Nama orang** (opsional) dengan saran otomatis saat mengetik, tombol **`Pilih dari orang yang sudah ada`**, atau **`Lewati nama`**.
+  3. Centang **5 Momen WHO** (multi-pilih, tersedia tombol **`Pilih semua`** dan **`Hapus semua`**).
+  4. Pilih **Metode** (`Handrub (alkohol)`, `Sabun dan air`, atau `[Tidak ada]`). Jika ≥ 1 momen dicentang, metode wajib diisi; jika 0 momen dicentang, metode boleh kosong / `[Tidak ada]`.
+  5. Pilih status **Sarung tangan** (`Ya`, `Tidak`, `Tidak Berlaku`).
+  6. Tambahkan **Catatan** (opsional, tanpa data pribadi pasien).
+  - Sebelum disimpan, muncul **Dialog Konfirmasi Rekapitulasi** untuk mencegah salah tekan.
+  - Aturan evaluasi kepatuhan: **Patuh hanya jika `5/5` Momen WHO dilakukan**; selain itu (`0/5`–`4/5`), termasuk meski memakai hand sanitizer atau sarung tangan, dihitung **Tidak Patuh**.
+- **Manajemen Tenaga Kesehatan (`Tenkes`)**
+  - Tambah, ubah, cari, filter profesi, nonaktifkan, dan aktifkan kembali tenaga kesehatan tanpa menghapus riwayat observasi.
 - **Riwayat Harian**
-  - Navigasi tanggal (`sebelumnya`, `berikutnya`, pemilih kalender) — pergantian hari tidak pernah menghapus data.
-  - Otomatis menyegarkan tampilan saat melewati tengah malam (*on resume*).
-  - Edit tanpa membuat duplikat & hapus aman dengan konfirmasi + **Urungkan (Undo)**.
-- **Ringkasan (Dashboard)**
-  - Filter periode: *Hari ini, Minggu ini, Bulan ini, Tahun ini, Semua waktu, Rentang khusus*.
-  - **Donut/Pie Chart**: proporsi Kepatuhan, Metode, dan Sarung Tangan.
-  - **Trend Line + Area Chart**: perkembangan persentase kepatuhan dari waktu ke waktu.
-  - Grafik batang horizontal per WHO Moment & per Profesi.
+  - Navigasi antar tanggal dengan pemilih kalender — pergantian hari tidak menghapus data.
+  - Edit observasi tanpa duplikasi & hapus aman dengan konfirmasi + **Urungkan (Undo)**.
 - **Laporan Excel (`.xlsx`)**
-  - 5 lembar kerja terformat: *Ringkasan*, *Detail Observasi*, *Rekap Tenaga Kesehatan*, *Rekap Five Moments*, dan *Metode dan Sarung Tangan*.
-  - Menggunakan kalkulasi domain yang sama persis dengan Dashboard (`ComplianceCalculator`).
-  - Validasi struktur arsip ZIP/XML sebelum status sukses ditampilkan; simpan via SAF & *share sheet*.
-- **Cadangan & Pemulihan Data (Pengaturan)**
-  - Ekspor & pulihkan penuh database lokal ke file **`.json`** dengan verifikasi checksum **SHA-256**.
-  - Pemulihan bersifat *non-destructive merge* (aman, tidak menghapus data yang tidak ada di backup).
-  - Menampilkan **Status Kesehatan Database** (jumlah tenaga kesehatan, observasi aktif, dan status WAL).
+  - Mengekspor 5 lembar kerja terformat: *Ringkasan*, *Detail Observasi*, *Rekap Tenaga Kesehatan*, *Rekap Five Moments*, dan *Metode dan Sarung Tangan*.
+  - Menggunakan aturan kalkulasi yang sama persis dengan Beranda, dengan validasi arsip sebelum file dinyatakan berhasil disimpan.
+- **Pengaturan & Cadangan Data**
+  - Identitas laporan opsional (nama rumah sakit, unit/ruangan, nama pengamat) dan zona waktu.
+  - **Backup & Restore JSON** dengan checksum **SHA-256** (pemulihan bersifat *merge* non-destruktif) serta indikator status kesehatan database (`WAL` aktif).
 
 ---
 
-## Teknologi & Dependensi
+## Cara Menggunakan Aplikasi
 
-Versi sesuai [`gradle/libs.versions.toml`](gradle/libs.versions.toml):
+1. Buka tab **Tenkes** untuk menambahkan daftar tenaga kesehatan (opsional — observasi tetap bisa dicatat tanpa nama).
+2. Buka tab **Catat**, lengkapi langkah 1–6, lalu ketuk **Tinjau & Simpan Observasi**.
+3. Periksa ulang ringkasan di dialog konfirmasi, lalu ketuk **Konfirmasi & Simpan**.
+4. Pantau hasil dan tren kepatuhan di tab **Beranda** (pilih filter periode atau tab profesi sesuai kebutuhan).
+5. Tinjau, ubah, atau hapus catatan per tanggal melalui tab **Riwayat**.
+6. Ekspor laporan **`.xlsx`** melalui tab **Laporan** untuk disimpan atau dibagikan.
+7. Simpan cadangan database berkala lewat ikon **Pengaturan** → **Simpan Cadangan (.json)**.
 
-| Kategori | Library / Tool | Versi |
+---
+
+## Tech Stack & Dependensi
+
+Versi dependensi mengacu pada [`gradle/libs.versions.toml`](gradle/libs.versions.toml):
+
+| Kategori | Teknologi / Library | Versi |
 |---|---|---|
 | **Bahasa** | Kotlin | `2.0.21` |
 | **Build Tool** | Android Gradle Plugin (AGP) | `8.7.3` |
 | **Build System** | Gradle Wrapper | `8.10.2` |
 | **Compiler Plugin** | KSP | `2.0.21-1.0.28` |
-| **JDK (build)** | Java / Temurin JDK | `17` |
-| **UI Framework** | Jetpack Compose BOM (Material 3, UI, Icons Extended) | `2024.12.01` |
+| **JDK** | Java (Temurin JDK) | `17` |
+| **UI** | Jetpack Compose BOM (Material 3, UI, Icons Extended) | `2024.12.01` |
 | **Core & Activity** | `androidx.core:core-ktx` / `activity-compose` | `1.15.0` / `1.9.3` |
 | **Lifecycle & ViewModel** | `androidx.lifecycle:*` | `2.8.7` |
 | **Navigasi** | `androidx.navigation:navigation-compose` | `2.8.5` |
 | **Async / Reactive** | `kotlinx-coroutines-core` / `android` | `1.9.0` |
-| **Database Lokal** | Room (`runtime`, `ktx`, `compiler`, WAL mode) | `2.6.1` |
+| **Database Lokal** | Room (`runtime`, `ktx`, `compiler`, mode WAL) | `2.6.1` |
 | **Preferensi Lokal** | `androidx.datastore:datastore-preferences` | `1.1.1` |
-| **Date / Time** | `java.time` (bawaan Android API 26+) | Bawaan platform |
+| **Date / Time** | `java.time` (bawaan Android API 26+) | Platform |
 | **Ekspor Excel (`.xlsx`)** | Writer OOXML SpreadsheetML murni Kotlin | *0 dependensi tambahan* |
-| **Pie & Trend Chart** | Jetpack Compose `Canvas` kustom | *0 dependensi tambahan* |
-| **Backup JSON + SHA-256** | Codec JSON murni Kotlin + `java.security.MessageDigest` | *0 dependensi tambahan* |
-| **Testing** | JUnit `4.13.2`, Coroutines Test `1.9.0`, Room Testing `2.6.1`, Espresso `3.6.1`, Compose UI Test | — |
+| **Chart (Pie & Trend)** | Jetpack Compose `Canvas` kustom | *0 dependensi tambahan* |
+| **Backup JSON + SHA-256** | Codec JSON murni Kotlin + `MessageDigest` | *0 dependensi tambahan* |
+| **Pengujian** | JUnit `4.13.2`, Coroutines Test `1.9.0`, Room Testing `2.6.1`, Espresso `3.6.1` | — |
 
 ---
 
-## Keamanan, Privasi & Availability (CIA Triad)
+## Privasi, Keamanan & Keandalan Data
 
-- **Confidentiality & Privacy:** Tidak ada izin `INTERNET`, tidak ada server/cloud, tidak ada analitik/telemetri, dan tidak ada data identitas pasien (nama/No. RM/diagnosis).
-- **Integrity:**
-  - Validasi ketat di layer domain + transaksi atomik Room (`withTransaction`).
-  - Enum disimpan sebagai kode string stabil (bukan *ordinal*).
-  - Skema Room diekspor & diversi (`app/schemas/.../1.json`, `2.json`) — **tanpa *destructive migration***.
-  - File backup JSON diverifikasi dengan **SHA-256 checksum** sebelum dipulihkan.
-  - File Excel diverifikasi kelengkapan ZIP/XML sebelum status sukses muncul.
-- **Availability:**
-  - Mode **SQLite WAL (`WRITE_AHEAD_LOGGING`)** aktif untuk ketahanan terhadap crash/mati daya.
-  - Dialog konfirmasi rekapitulasi sebelum simpan & *soft-delete* + Undo.
-  - Backup & restore JSON manual untuk perlindungan terhadap kehilangan/kerusakan perangkat.
+- **Offline & Privat:** Tidak meminta izin `INTERNET`, tanpa server/cloud, tanpa analitik, dan tidak mengumpulkan data identitas pasien.
+- **Integritas Data:** Validasi domain ketat, transaksi Room atomik, enum disimpan dengan kode string stabil, migrasi skema eksplisit (`1.json` → `2.json`) tanpa *destructive migration*, dan validasi SHA-256 pada file backup.
+- **Ketersediaan Data:** SQLite mode **WAL (`WRITE_AHEAD_LOGGING`)**, dialog konfirmasi sebelum simpan, *soft-delete* dengan Undo, dan fitur backup/restore lokal.
 
 ---
 
-## Riwayat Versi (Changelog)
-
-### `v1.1.0` (`versionCode: 2`) — 2026-12-23
-- Menambahkan **Pie/Donut Chart** (Kepatuhan, Metode, Sarung Tangan) dan **Trend Line + Area Chart** di Dashboard.
-- Menambahkan live **autocomplete dropdown** saat mengetik nama tenaga kesehatan (mis. `dr n` → `dr. Nurhadi`) tanpa mencemari tabel alias.
-- Mengubah input WHO Five Moments menjadi **multi-select checklist** (`Pilih semua` / `Hapus semua`) dalam 1 transaksi atomik (`batch_id`).
-- Mengubah label metode tidak dilakukan menjadi **`[Tidak ada]`** dengan aturan: ≥1 momen dicentang wajib pilih metode; 0 momen dicentang boleh kosong / `[Tidak ada]`.
-- Menambahkan **Dialog Konfirmasi Rekapitulasi** sebelum menyimpan observasi.
-- Mengaktifkan **SQLite WAL mode**, migrasi non-destruktif **v1 → v2**, dan fitur **Backup & Restore JSON (SHA-256)** di Pengaturan.
-- Hasil test: **27/27 unit test lulus**.
-
-### `v1.0.0` (`versionCode: 1`) — 2026-12-22
-- Rilis awal offline-first: Dashboard, Observasi WHO Five Moments, Manajemen Tenaga Kesehatan, Riwayat Harian, Ekspor Excel 5 sheet (`.xlsx`), dan Pengaturan.
-- Hasil test: **21/21 unit test lulus**.
-
----
-
-## Cara Build & Jalankan Test (Untuk Developer)
+## Cara Build & Menjalankan Test (Dari Source Code)
 
 Prasyarat:
 - **JDK 17**
 - **Android SDK** (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`)
-- File `local.properties` berisi `sdk.dir=<path-ke-android-sdk>`
-
-Perintah (Windows PowerShell):
+- File `local.properties` di root proyek berisi `sdk.dir=<lokasi-android-sdk>`
 
 ```powershell
-# Jalankan unit test dan bangun APK debug
+# Menjalankan seluruh unit test dan membangun APK debug
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Output build Gradle mentah:
-- `app/build/outputs/apk/debug/app-debug.apk`
-- Skema database Room: `app/schemas/id.handhygiene.monitor.data.local.database.AppDatabase/`
+Output build:
+- APK: `app/build/outputs/apk/debug/app-debug.apk`
+- Skema Room: `app/schemas/id.handhygiene.monitor.data.local.database.AppDatabase/`
 
 ---
 
-## Catatan Validasi Klinis
+## Riwayat Versi
 
-Sebelum dipakai di lingkungan produksi rumah sakit, tim **PPI** perlu memvalidasi:
-- Definisi operasional WHO Five Moments.
-- Rumus kepatuhan & penyebut persentase metode/sarung tangan.
-- Format resmi laporan Excel rumah sakit.
+### `v2.0.0` (`versionCode: 6`)
+- Logo resmi **Handevo** dipasang sebagai icon aplikasi (adaptive icon & mipmap `mdpi`–`xxxhdpi`), header Beranda, dan dialog About.
+- Label KPI Beranda diperbarui dari *Total Peluang* menjadi **`Total Tenkes`**.
+- Nama aplikasi diperbarui menjadi **Handevo** dengan info About: nama aplikasi, versi, dan pembuat (**Said Fairuz Zacky**).
+- Perhitungan multi-momen dikelompokkan per sesi evaluasi (`batch_id`) sehingga 1 orang = 1 evaluasi (tanpa kelipatan ×5).
+- Aturan kepatuhan ketat: **Patuh hanya jika `5/5` Momen WHO dilakukan**; selain itu (`0/5`–`4/5`) dihitung **Tidak Patuh**.
+- Seluruh **29/29 unit test lulus**.
 
-Dokumentasi teknis & keputusan desain lengkap ada di folder [`docs/`](docs/) dan [`docs/07-DECISIONS-AND-OPEN-QUESTIONS.md`](docs/07-DECISIONS-AND-OPEN-QUESTIONS.md).
+### `v1.3.0` (`versionCode: 4`)
+- Kartu berdampingan **`Proporsi | Trend`** (Pie Chart & Trend Line Chart) dan analisis interaktif per profesi.
+- Format ringkas `X/Y patuh`.
+
+### `v1.2.0` (`versionCode: 3`)
+- Perbaikan tata letak header Momen WHO & label navigasi bawah (**Beranda, Catat, Tenkes, Riwayat, Laporan**).
+- Langkah form observasi disederhanakan menjadi 1–6, ditambah tombol **`Pilih dari orang yang sudah ada`** dan tombol **`(i)` About**.
+
+### `v1.1.0` (`versionCode: 2`)
+- Live autocomplete nama tenaga kesehatan, multi-select 5 Momen WHO, opsi metode `[Tidak ada]`, dialog konfirmasi rekapitulasi, mode SQLite WAL, migrasi v1 → v2, dan backup/restore JSON (SHA-256).
+
+### `v1.0.0` (`versionCode: 1`)
+- Rilis awal offline-first: Beranda, Observasi WHO Five Moments, Manajemen Tenaga Kesehatan, Riwayat Harian, Ekspor Excel 5 sheet, dan Pengaturan.
+
+---
 
 ## Lisensi
 
-Lihat file [`LICENSE`](LICENSE).
+Proyek ini dirilis di bawah lisensi pada file [`LICENSE`](LICENSE).

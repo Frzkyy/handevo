@@ -134,7 +134,7 @@ object XlsxWorkbookWriter {
     // -------------------------------------------------------------------------
     private fun buildSummarySheet(data: WorkbookData): String {
         val sheet = SheetBuilder(colWidths = listOf(34.0, 18.0, 16.0, 16.0, 18.0))
-        sheet.addRow(listOf(str("LAPORAN KEPATUHAN KEBERSIHAN TANGAN", STYLE_TITLE)), height = 28.0, mergeToCol = 5)
+        sheet.addRow(listOf(str("LAPORAN KEPATUHAN KEBERSIHAN TANGAN — HANDEVO", STYLE_TITLE)), height = 28.0, mergeToCol = 5)
         val periodText = "Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)} (${data.timeRange.periodType.labelId})"
         sheet.addRow(listOf(str(periodText, STYLE_SUBTITLE)), height = 20.0, mergeToCol = 5)
 

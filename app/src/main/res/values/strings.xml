@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Monitor Kebersihan Tangan</string>
+    <string name="app_name">Handevo</string>
 
     <!-- Navigation (short labels so they never truncate on small screens) -->
     <string name="nav_dashboard">Beranda</string>
@@ -14,10 +14,10 @@
     <!-- About -->
     <string name="about_title">Tentang Aplikasi</string>
     <string name="about_author_label">Dibuat oleh</string>
-    <string name="about_author_name">Frzkyy</string>
+    <string name="about_author_name">Said Fairuz Zacky</string>
     <string name="about_version_label">Versi saat ini</string>
     <string name="about_app_label">Nama aplikasi</string>
-    <string name="about_tagline">Aplikasi offline-first untuk monitoring kepatuhan kebersihan tangan rumah sakit.</string>
+    <string name="about_tagline">Handevo — aplikasi offline-first untuk evaluasi kepatuhan kebersihan tangan.</string>
 
     <!-- Common -->
     <string name="action_save">Simpan</string>
@@ -85,7 +85,7 @@
 
     <!-- Dashboard -->
     <string name="dashboard_title">Ringkasan Kepatuhan</string>
-    <string name="dashboard_total_opportunities">Total Peluang</string>
+    <string name="dashboard_total_opportunities">Total Tenkes</string>
     <string name="dashboard_compliant">Patuh</string>
     <string name="dashboard_non_compliant">Tidak Patuh</string>
     <string name="dashboard_compliance_rate">Tingkat Kepatuhan</string>

@@ -135,7 +135,10 @@ class MonitoringViewModel(
                 .flatMapLatest {
                     val today = timeProvider.today(currentZone)
                     val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.TODAY, today, currentZone)
-                    observationRepository.observeInRange(range).map { it.size }
+                    observationRepository.observeInRange(range).map { rows ->
+                        id.handhygiene.monitor.domain.calculator.ComplianceCalculator
+                            .groupIntoSessions(rows).size
+                    }
                 }
                 .collect { count ->
                     _uiState.update { it.copy(todayObservationCount = count) }
@@ -601,16 +604,16 @@ class MonitoringViewModel(
             } else {
                 WhoMoment.entries.filter { it in checked }
             }
+            val overallCompliant = checked.size == WhoMoment.entries.size
             val entries = momentsToWrite.map { m ->
                 val isChecked = m in checked
                 RecapMomentEntry(
                     moment = m,
-                    statusLabel = if (isChecked) "Patuh" else "Tidak Patuh",
+                    statusLabel = if (isChecked) "Dilakukan" else "Tidak Dilakukan",
                     isCompliant = isChecked,
                     methodLabel = if (isChecked) methodForChecked.labelId else HandHygieneMethod.NOT_APPLICABLE.labelId
                 )
             }
-            val compliantCount = entries.count { it.isCompliant }
             ObservationRecap(
                 professionLabel = profLabel,
                 nameLabel = nameLabel,
@@ -620,9 +623,9 @@ class MonitoringViewModel(
                 methodLabel = if (checked.isEmpty()) HandHygieneMethod.NOT_APPLICABLE.labelId else methodForChecked.labelId,
                 glovesLabel = gloves.labelId,
                 notes = state.notes.trim(),
-                totalRecordsToWrite = entries.size,
-                compliantCount = compliantCount,
-                nonCompliantCount = entries.size - compliantCount
+                totalRecordsToWrite = 1,
+                compliantCount = if (overallCompliant) 1 else 0,
+                nonCompliantCount = if (overallCompliant) 0 else 1
             )
         }
 
@@ -728,8 +731,10 @@ class MonitoringViewModel(
 
                 runCatching { observationRepository.saveObservationsBatch(batchCommand) }
                     .onSuccess { saved ->
-                        val compliantCount = saved.count { it.isCompliant }
-                        val summary = "Berhasil menyimpan ${saved.size} data observasi ($compliantCount patuh, ${saved.size - compliantCount} tidak patuh)."
+                        val checkedCount = saved.count { it.isCompliant }
+                        val isAllFive = checkedCount == WhoMoment.entries.size
+                        val statusText = if (isAllFive) "PATUH (5/5)" else "TIDAK PATUH ($checkedCount/${saved.size} momen — wajib 5/5)"
+                        val summary = "1 evaluasi tersimpan: $statusText."
                         _uiState.update { prev ->
                             MonitoringUiState(
                                 todayObservationCount = prev.todayObservationCount,

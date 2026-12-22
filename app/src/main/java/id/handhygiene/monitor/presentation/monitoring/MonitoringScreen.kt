@@ -1305,8 +1305,26 @@ private fun RecapitulationConfirmDialog(
                 }
 
                 HorizontalDivider()
+                val checkedInRecap = recap.entries.count { it.isCompliant }
+                val isStrictCompliant = recap.compliantCount == 1
+                Surface(
+                    color = if (isStrictCompliant) CompliantGreenContainer else NonCompliantRedContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (recap.isEditMode) {
+                            "Status: ${if (isStrictCompliant) "PATUH" else "TIDAK PATUH"}"
+                        } else {
+                            "Hasil evaluasi: ${if (isStrictCompliant) "PATUH (5/5)" else "TIDAK PATUH ($checkedInRecap/${recap.entries.size} momen — wajib 5/5)"}"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (isStrictCompliant) CompliantGreen else NonCompliantRed,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
                 Text(
-                    text = "Ringkasan Momen (${recap.compliantCount} patuh / ${recap.nonCompliantCount} tidak patuh):",
+                    text = "Rincian Momen WHO:",
                     style = MaterialTheme.typography.titleSmall
                 )
                 recap.entries.forEach { entry ->

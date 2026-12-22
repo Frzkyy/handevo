@@ -98,15 +98,17 @@ class HistoryViewModel(
                             name.contains(q) || prof.contains(q) || moment.contains(q) || notes.contains(q)
                         }
                     }
-                    val compliant = allRows.count { it.observation.isCompliant }
+                    val sessions = id.handhygiene.monitor.domain.calculator.ComplianceCalculator
+                        .groupIntoSessions(allRows)
+                    val compliant = sessions.count { it.isCompliant }
                     _uiState.update {
                         it.copy(
                             selectedDate = date,
                             todayDate = timeProvider.today(zoneFlow.value),
                             observations = filtered,
-                            totalCount = allRows.size,
+                            totalCount = sessions.size,
                             compliantCount = compliant,
-                            nonCompliantCount = allRows.size - compliant,
+                            nonCompliantCount = sessions.size - compliant,
                             isLoading = false,
                             errorMessage = null
                         )

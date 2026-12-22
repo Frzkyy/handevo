@@ -71,3 +71,23 @@ The following remain open for hospital/PPI validation before clinical production
   - Affected requirements: `01-PRODUCT-REQUIREMENTS.md`, `03-DATA-MODEL-AND-BUSINESS-RULES.md`, `04-UI-UX-SPECIFICATION.md`, `09-NAME-IDENTITY-AND-MATCHING.md`.
   - Database migration impact: Room schema v1 → v2 adds nullable `batch_id` column and `index_observations_batch_id`.
   - Test impact: 27/27 unit tests passing (including `BackupCodecTest`, prefix autocomplete tests, and multi-moment validation tests).
+
+- Date: 2026-12-23
+  - Decision: Branding update (`Handevo`, `v1.4.0`, `versionCode: 5`) and strict **5/5 session compliance rule**:
+    - App display name changed to **Handevo** (`Hand Evaluation`).
+    - About dialog updated: author **Said Fairuz Zacky**, initial purpose **Untuk RSUD Indrasari Rengat**, current version and build number.
+    - Fixed ×5 inflation in Dashboard, Monitoring today counter, History summary, and Excel summary by grouping rows sharing a `batch_id` into one `EvaluationSession` (1 recorded evaluation = 1 count, not 5).
+    - Strict compliance rule for batch evaluations: **Patuh (Compliant) ONLY when 5/5 WHO Moments are complied with**. `4/5`, `3/5`, `2/5`, `1/5`, or `0/5` — regardless of hand sanitizer or gloves — is **Tidak Patuh (Non-Compliant)**.
+    - Legacy single-row observations without `batch_id` remain supported via individual `isCompliant`.
+  - Approved by: Repository owner (Said Fairuz Zacky).
+  - Affected requirements: `01-PRODUCT-REQUIREMENTS.md`, `03-DATA-MODEL-AND-BUSINESS-RULES.md`, `04-UI-UX-SPECIFICATION.md`, `05-REPORTING-AND-EXCEL.md`.
+  - Database migration impact: None (remains Room schema v2; uses existing `batch_id`).
+  - Test impact: Added `strictFiveOfFiveBatchRuleCountsOneSessionNotFive` in `ComplianceAndDatesTest`.
+
+- Date: 2026-12-23
+  - Decision: Release polish `v2.0.0` (`versionCode: 6`):
+    - Renamed Dashboard KPI label `Total Peluang` → `Total Tenkes`.
+    - Removed the hospital-specific purpose line from the About dialog (`Handevo`, version, and `Said Fairuz Zacky` only).
+  - Approved by: Repository owner (Said Fairuz Zacky).
+  - Database migration impact: None (remains Room schema v2).
+  - Test impact: 29/29 unit tests passing.

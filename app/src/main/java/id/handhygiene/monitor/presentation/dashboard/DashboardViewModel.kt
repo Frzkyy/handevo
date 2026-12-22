@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.calculator.ComplianceReport
+import id.handhygiene.monitor.domain.model.Profession
 import id.handhygiene.monitor.domain.model.ReportPeriodType
 import id.handhygiene.monitor.domain.model.TimeRange
 import id.handhygiene.monitor.domain.repository.ObservationRepository
@@ -25,10 +26,12 @@ import java.time.ZoneId
 
 data class DashboardUiState(
     val selectedPeriod: ReportPeriodType = ReportPeriodType.TODAY,
+    val selectedProfession: Profession = Profession.DOCTOR,
     val customStart: LocalDate = LocalDate.now(),
     val customEnd: LocalDate = LocalDate.now(),
     val periodLabel: String = "",
     val report: ComplianceReport? = null,
+    val professionReports: Map<Profession, ComplianceReport> = emptyMap(),
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val showCustomDialog: Boolean = false
@@ -90,14 +93,18 @@ class DashboardViewModel(
                     _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
                 }
                 .collect { (rows, range, sel) ->
-                    val report = ComplianceCalculator.calculate(rows, range, sel.zoneId)
+                    val overallReport = ComplianceCalculator.calculate(rows, range, sel.zoneId)
+                    val perProfession = Profession.entries.associateWith { prof ->
+                        ComplianceCalculator.calculateForProfession(rows, prof, range, sel.zoneId)
+                    }
                     _uiState.update {
                         it.copy(
                             selectedPeriod = sel.type,
                             customStart = sel.customStart,
                             customEnd = sel.customEnd,
                             periodLabel = PeriodBoundaryCalculator.formatPeriodLabel(range),
-                            report = report,
+                            report = overallReport,
+                            professionReports = perProfession,
                             isLoading = false,
                             errorMessage = null
                         )
@@ -116,6 +123,10 @@ class DashboardViewModel(
         } else {
             periodTypeFlow.value = period
         }
+    }
+
+    fun onProfessionTabSelected(profession: Profession) {
+        _uiState.update { it.copy(selectedProfession = profession) }
     }
 
     fun onDismissCustomDialog() {
