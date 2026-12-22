@@ -17,6 +17,23 @@ data class ObservationDraft(
     val notes: String
 )
 
+/**
+ * Multi-moment checklist draft used in the Monitoring screen when recording a new session:
+ * - If >= 1 moment is checked in No. 3 -> method in No. 5 MUST be Handrub or Sabun dan air.
+ * - If 0 moments are checked in No. 3 -> method in No. 5 may be null or NOT_APPLICABLE ("Tidak ada").
+ */
+data class ObservationBatchDraft(
+    val profession: Profession?,
+    val professionDetail: String?,
+    val nameInput: String,
+    val nameConfirmedOrSkipped: Boolean,
+    val checkedMoments: Set<WhoMoment>,
+    val evaluateAllFiveMoments: Boolean = true,
+    val method: HandHygieneMethod?,
+    val glovesUsed: GloveUsage?,
+    val notes: String
+)
+
 sealed interface ValidationError {
     data object ProfessionRequired : ValidationError
     data object MomentRequired : ValidationError
@@ -62,6 +79,39 @@ object ObservationValidator {
                 if (draft.method != null && draft.method != HandHygieneMethod.NOT_APPLICABLE) {
                     errors.add(ValidationError.MethodMustBeNotApplicable)
                 }
+            }
+        }
+        if (draft.glovesUsed == null) {
+            errors.add(ValidationError.GlovesRequired)
+        }
+        if (draft.notes.length > MAX_NOTES_LENGTH) {
+            errors.add(ValidationError.NotesTooLong(MAX_NOTES_LENGTH))
+        }
+
+        return if (errors.isEmpty()) ValidationResult.Valid else ValidationResult.Invalid(errors)
+    }
+
+    fun validateBatch(draft: ObservationBatchDraft): ValidationResult {
+        val errors = mutableListOf<ValidationError>()
+
+        if (draft.profession == null) {
+            errors.add(ValidationError.ProfessionRequired)
+        }
+        if (draft.nameInput.isNotBlank() && !draft.nameConfirmedOrSkipped) {
+            errors.add(ValidationError.NameConfirmationRequired)
+        }
+        if (draft.checkedMoments.isNotEmpty()) {
+            // If at least one moment is checked, a valid performed method is mandatory.
+            if (draft.method == null || draft.method == HandHygieneMethod.NOT_APPLICABLE) {
+                errors.add(ValidationError.MethodRequired)
+            }
+        } else {
+            // When 0 moments are checked, method may be blank or NOT_APPLICABLE ("Tidak ada").
+            if (!draft.evaluateAllFiveMoments) {
+                errors.add(ValidationError.MomentRequired)
+            }
+            if (draft.method != null && draft.method != HandHygieneMethod.NOT_APPLICABLE) {
+                errors.add(ValidationError.MethodMustBeNotApplicable)
             }
         }
         if (draft.glovesUsed == null) {

@@ -13,6 +13,7 @@ import id.handhygiene.monitor.domain.model.Observation
 import id.handhygiene.monitor.domain.model.ObservationWithPersonnel
 import id.handhygiene.monitor.domain.model.TimeRange
 import id.handhygiene.monitor.domain.repository.ObservationRepository
+import id.handhygiene.monitor.domain.repository.SaveObservationBatchCommand
 import id.handhygiene.monitor.domain.repository.SaveObservationCommand
 import id.handhygiene.monitor.domain.time.TimeProvider
 import kotlinx.coroutines.flow.Flow
@@ -50,63 +51,19 @@ class RoomObservationRepository(
 
     override suspend fun saveObservation(command: SaveObservationCommand): Observation {
         // Enforce core clinical integrity rules before entering the transaction.
-        if (command.handHygienePerformed) {
-            require(
-                command.method == HandHygieneMethod.ALCOHOL_BASED_HANDRUB ||
-                    command.method == HandHygieneMethod.SOAP_AND_WATER
-            ) { "Metode kebersihan tangan wajib dipilih jika dilakukan." }
-        } else {
-            require(command.method == HandHygieneMethod.NOT_APPLICABLE) {
-                "Metode harus 'Tidak berlaku' jika kebersihan tangan tidak dilakukan."
-            }
-        }
+        validatePerformedAndMethod(command.handHygienePerformed, command.method)
 
         val nowMs = timeProvider.now().toEpochMilli()
 
         return database.withTransaction {
-            val resolvedPersonnelId: String? = when {
-                command.createNewPersonnelName != null -> {
-                    val cleanName = command.createNewPersonnelName.trim()
-                    require(cleanName.isNotEmpty()) { "Nama tidak boleh kosong." }
-                    val newId = UUID.randomUUID().toString()
-                    val normalized = normalizer.normalize(cleanName, command.profession).normalizedKey
-                    personnelDao.insert(
-                        PersonnelIdentityEntity(
-                            id = newId,
-                            displayName = cleanName,
-                            normalizedName = normalized,
-                            profession = command.profession.code,
-                            professionDetail = command.professionDetail?.trim()?.takeIf { it.isNotEmpty() },
-                            isActive = true,
-                            createdAtEpochMs = nowMs,
-                            updatedAtEpochMs = nowMs
-                        )
-                    )
-                    newId
-                }
-                command.personnelId != null -> {
-                    val person = personnelDao.getById(command.personnelId.toString())
-                        ?: throw IllegalStateException("Identitas tenaga kesehatan tidak ditemukan.")
-                    // Save confirmed variant spelling as an alias for future matching.
-                    val aliasRaw = command.confirmAliasForExistingId?.trim()
-                    if (!aliasRaw.isNullOrEmpty()) {
-                        val normalizedAlias = normalizer.normalize(aliasRaw, command.profession).normalizedKey
-                        if (normalizedAlias.isNotEmpty() && normalizedAlias != person.normalizedName) {
-                            personnelDao.insertAliasIfAbsent(
-                                PersonnelNameAliasEntity(
-                                    id = UUID.randomUUID().toString(),
-                                    personnelId = person.id,
-                                    rawAlias = aliasRaw,
-                                    normalizedAlias = normalizedAlias,
-                                    createdAtEpochMs = nowMs
-                                )
-                            )
-                        }
-                    }
-                    person.id
-                }
-                else -> null
-            }
+            val resolvedPersonnelId = resolvePersonnelInTransaction(
+                personnelId = command.personnelId,
+                createNewPersonnelName = command.createNewPersonnelName,
+                confirmAliasForExistingId = command.confirmAliasForExistingId,
+                profession = command.profession,
+                professionDetail = command.professionDetail,
+                nowMs = nowMs
+            )
 
             val notes = command.notes?.trim()?.takeIf { it.isNotEmpty() }
             val rawName = command.observedNameInput?.trim()?.takeIf { it.isNotEmpty() }
@@ -147,12 +104,128 @@ class RoomObservationRepository(
                     notes = notes,
                     createdAtEpochMs = nowMs,
                     updatedAtEpochMs = nowMs,
-                    deletedAtEpochMs = null
+                    deletedAtEpochMs = null,
+                    batchId = null
                 )
                 observationDao.insert(entity)
                 entity.toDomain()
             }
         }
+    }
+
+    override suspend fun saveObservationsBatch(command: SaveObservationBatchCommand): List<Observation> {
+        require(command.items.isNotEmpty()) { "Minimal satu momen observasi harus tercatat." }
+        require(command.items.map { it.moment }.toSet().size == command.items.size) {
+            "Terdapat momen duplikat dalam satu sesi observasi."
+        }
+        command.items.forEach { item ->
+            validatePerformedAndMethod(item.handHygienePerformed, item.method)
+        }
+
+        val nowMs = timeProvider.now().toEpochMilli()
+        val batchId = UUID.randomUUID().toString()
+
+        return database.withTransaction {
+            val resolvedPersonnelId = resolvePersonnelInTransaction(
+                personnelId = command.personnelId,
+                createNewPersonnelName = command.createNewPersonnelName,
+                confirmAliasForExistingId = command.confirmAliasForExistingId,
+                profession = command.profession,
+                professionDetail = command.professionDetail,
+                nowMs = nowMs
+            )
+
+            val notes = command.notes?.trim()?.takeIf { it.isNotEmpty() }
+            val rawName = command.observedNameInput?.trim()?.takeIf { it.isNotEmpty() }
+            val profDetail = command.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            val observedAtMs = command.observedAt.toEpochMilli()
+
+            val entities = command.items.map { item ->
+                ObservationEntity(
+                    id = UUID.randomUUID().toString(),
+                    personnelId = resolvedPersonnelId,
+                    profession = command.profession.code,
+                    professionDetail = profDetail,
+                    observedNameInput = rawName,
+                    observedAtEpochMs = observedAtMs,
+                    moment = item.moment.code,
+                    handHygienePerformed = item.handHygienePerformed,
+                    method = item.method.code,
+                    glovesUsed = command.glovesUsed.code,
+                    notes = notes,
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs,
+                    deletedAtEpochMs = null,
+                    batchId = batchId
+                )
+            }
+            observationDao.insertAll(entities)
+            entities.map { it.toDomain() }
+        }
+    }
+
+    private fun validatePerformedAndMethod(performed: Boolean, method: HandHygieneMethod) {
+        if (performed) {
+            require(
+                method == HandHygieneMethod.ALCOHOL_BASED_HANDRUB ||
+                    method == HandHygieneMethod.SOAP_AND_WATER
+            ) { "Metode kebersihan tangan wajib dipilih jika dilakukan." }
+        } else {
+            require(method == HandHygieneMethod.NOT_APPLICABLE) {
+                "Metode harus 'Tidak ada' jika kebersihan tangan tidak dilakukan."
+            }
+        }
+    }
+
+    private suspend fun resolvePersonnelInTransaction(
+        personnelId: UUID?,
+        createNewPersonnelName: String?,
+        confirmAliasForExistingId: String?,
+        profession: id.handhygiene.monitor.domain.model.Profession,
+        professionDetail: String?,
+        nowMs: Long
+    ): String? = when {
+        createNewPersonnelName != null -> {
+            val cleanName = createNewPersonnelName.trim()
+            require(cleanName.isNotEmpty()) { "Nama tidak boleh kosong." }
+            val newId = UUID.randomUUID().toString()
+            val normalized = normalizer.normalize(cleanName, profession).normalizedKey
+            personnelDao.insert(
+                PersonnelIdentityEntity(
+                    id = newId,
+                    displayName = cleanName,
+                    normalizedName = normalized,
+                    profession = profession.code,
+                    professionDetail = professionDetail?.trim()?.takeIf { it.isNotEmpty() },
+                    isActive = true,
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs
+                )
+            )
+            newId
+        }
+        personnelId != null -> {
+            val person = personnelDao.getById(personnelId.toString())
+                ?: throw IllegalStateException("Identitas tenaga kesehatan tidak ditemukan.")
+            // Save confirmed variant spelling as an alias for future matching.
+            val aliasRaw = confirmAliasForExistingId?.trim()
+            if (!aliasRaw.isNullOrEmpty()) {
+                val normalizedAlias = normalizer.normalize(aliasRaw, profession).normalizedKey
+                if (normalizedAlias.isNotEmpty() && normalizedAlias != person.normalizedName) {
+                    personnelDao.insertAliasIfAbsent(
+                        PersonnelNameAliasEntity(
+                            id = UUID.randomUUID().toString(),
+                            personnelId = person.id,
+                            rawAlias = aliasRaw,
+                            normalizedAlias = normalizedAlias,
+                            createdAtEpochMs = nowMs
+                        )
+                    )
+                }
+            }
+            person.id
+        }
+        else -> null
     }
 
     override suspend fun softDelete(id: UUID) {

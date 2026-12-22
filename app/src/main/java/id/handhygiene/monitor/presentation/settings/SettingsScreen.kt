@@ -1,5 +1,7 @@
 package id.handhygiene.monitor.presentation.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,21 +13,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -41,9 +49,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.handhygiene.monitor.BuildConfig
 import id.handhygiene.monitor.R
+import id.handhygiene.monitor.data.backup.BackupManager
 import id.handhygiene.monitor.ui.components.SectionCard
 import id.handhygiene.monitor.ui.theme.CompliantGreen
 import id.handhygiene.monitor.ui.theme.CompliantGreenContainer
+import id.handhygiene.monitor.ui.theme.NonCompliantRed
+import id.handhygiene.monitor.ui.theme.NonCompliantRedContainer
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -52,6 +63,15 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(BackupManager.BACKUP_MIME_TYPE),
+        onResult = viewModel::onExportBackup
+    )
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+        onResult = viewModel::onRestoreBackup
+    )
 
     Scaffold(
         topBar = {
@@ -85,24 +105,22 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.savedMessage) {
-                Surface(
-                    color = CompliantGreenContainer,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = CompliantGreen)
-                        Text(
-                            text = stringResource(R.string.settings_saved),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = CompliantGreen
-                        )
-                    }
-                }
+                StatusBanner(
+                    message = stringResource(R.string.settings_saved),
+                    isError = false
+                )
+            }
+            if (state.backupMessage != null) {
+                StatusBanner(
+                    message = state.backupMessage!!,
+                    isError = false
+                )
+            }
+            if (state.errorMessage != null) {
+                StatusBanner(
+                    message = state.errorMessage!!,
+                    isError = true
+                )
             }
 
             SectionCard(title = stringResource(R.string.settings_report_identity_title)) {
@@ -167,6 +185,67 @@ fun SettingsScreen(
                 Text(stringResource(R.string.action_save), style = MaterialTheme.typography.titleSmall)
             }
 
+            // Availability / Backup & Restore section
+            SectionCard(
+                title = stringResource(R.string.settings_backup_title),
+                subtitle = stringResource(R.string.settings_backup_body)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    state.dbHealth?.let { h ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_db_health,
+                                    h.personnelCount,
+                                    h.activeObservationCount
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { exportBackupLauncher.launch(viewModel.suggestedBackupFileName()) },
+                        enabled = !state.isBackingUp,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                    ) {
+                        if (state.isBackingUp) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else {
+                            Icon(Icons.Rounded.Backup, contentDescription = null)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_backup_export))
+                    }
+
+                    OutlinedButton(
+                        onClick = { restoreBackupLauncher.launch(arrayOf("application/json", "text/*", "*/*")) },
+                        enabled = !state.isBackingUp,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                    ) {
+                        Icon(Icons.Rounded.Restore, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_backup_restore))
+                    }
+                }
+            }
+
             SectionCard(title = stringResource(R.string.settings_privacy_title)) {
                 Text(
                     text = stringResource(R.string.settings_privacy_body),
@@ -191,6 +270,32 @@ fun SettingsScreen(
             )
 
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatusBanner(message: String, isError: Boolean) {
+    Surface(
+        color = if (isError) NonCompliantRedContainer else CompliantGreenContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = if (isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = if (isError) NonCompliantRed else CompliantGreen
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isError) NonCompliantRed else CompliantGreen
+            )
         }
     }
 }

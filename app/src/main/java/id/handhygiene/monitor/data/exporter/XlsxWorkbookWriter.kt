@@ -366,7 +366,7 @@ object XlsxWorkbookWriter {
             val methodText = when (obs.method) {
                 HandHygieneMethod.ALCOHOL_BASED_HANDRUB -> "Handrub (alkohol)"
                 HandHygieneMethod.SOAP_AND_WATER -> "Sabun dan air"
-                HandHygieneMethod.NOT_APPLICABLE -> "Tidak berlaku"
+                HandHygieneMethod.NOT_APPLICABLE -> "Tidak ada"
             }
             val gloveText = when (obs.glovesUsed) {
                 GloveUsage.YES -> "Ya"
@@ -541,7 +541,7 @@ object XlsxWorkbookWriter {
         )
         sheet.addRow(
             listOf(
-                str("Tidak berlaku (tidak dilakukan)", STYLE_TEXT),
+                str("Tidak ada (tidak dilakukan)", STYLE_TEXT),
                 num(md.notApplicableCount.toDouble(), STYLE_INT),
                 str("-", STYLE_TEXT_CENTER),
                 str("Tidak termasuk penyebut distribusi metode", STYLE_TEXT_WRAP)

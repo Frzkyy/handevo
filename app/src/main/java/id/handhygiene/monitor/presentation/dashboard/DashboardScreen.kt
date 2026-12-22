@@ -18,36 +18,49 @@ import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.handhygiene.monitor.BuildConfig
 import id.handhygiene.monitor.R
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.calculator.TrendPoint
+import id.handhygiene.monitor.ui.components.ComplianceTrendLineChart
 import id.handhygiene.monitor.ui.components.CustomDateRangeDialog
+import id.handhygiene.monitor.ui.components.DonutPieChart
 import id.handhygiene.monitor.ui.components.EmptyStatePanel
 import id.handhygiene.monitor.ui.components.HorizontalBarMetricRow
 import id.handhygiene.monitor.ui.components.KpiCard
 import id.handhygiene.monitor.ui.components.PeriodFilterRow
+import id.handhygiene.monitor.ui.components.PieSlice
 import id.handhygiene.monitor.ui.components.SectionCard
 import id.handhygiene.monitor.ui.theme.CautionAmber
 import id.handhygiene.monitor.ui.theme.CompliantGreen
@@ -64,6 +77,7 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showAboutDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -84,6 +98,12 @@ fun DashboardScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showAboutDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = stringResource(R.string.about_title)
+                        )
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
@@ -178,6 +198,47 @@ fun DashboardScreen(
                         )
                     }
 
+                    // Pie Chart: Compliance Overview
+                    SectionCard(title = stringResource(R.string.dashboard_pie_compliance)) {
+                        DonutPieChart(
+                            slices = listOf(
+                                PieSlice(
+                                    label = stringResource(R.string.dashboard_compliant),
+                                    value = overall.compliant,
+                                    color = CompliantGreen
+                                ),
+                                PieSlice(
+                                    label = stringResource(R.string.dashboard_non_compliant),
+                                    value = overall.nonCompliant,
+                                    color = NonCompliantRed
+                                )
+                            ),
+                            centerValue = ComplianceCalculator.formatPercent(overall.complianceRatePercent),
+                            centerLabel = "Kepatuhan"
+                        )
+                    }
+
+                    // Trend Line Chart
+                    SectionCard(
+                        title = stringResource(R.string.dashboard_trends),
+                        subtitle = stringResource(R.string.dashboard_trend_subtitle)
+                    ) {
+                        if (report.trends.isNotEmpty()) {
+                            ComplianceTrendLineChart(
+                                points = report.trends.takeLast(12),
+                                lineColor = MaterialTheme.colorScheme.primary
+                            )
+                            if (report.trends.size == 1) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(R.string.dashboard_trend_single_point),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
                     // By WHO Moment
                     SectionCard(title = stringResource(R.string.dashboard_by_moment)) {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -208,42 +269,77 @@ fun DashboardScreen(
                         }
                     }
 
-                    // Method Distribution
+                    // Method Distribution (Pie + Bars)
                     val md = report.methodDistribution
                     SectionCard(
-                        title = stringResource(R.string.dashboard_methods),
+                        title = stringResource(R.string.dashboard_pie_methods),
                         subtitle = stringResource(R.string.dashboard_methods_note)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            DonutPieChart(
+                                slices = listOf(
+                                    PieSlice(
+                                        label = stringResource(R.string.method_handrub),
+                                        value = md.handrubCount,
+                                        color = MaterialTheme.colorScheme.primary
+                                    ),
+                                    PieSlice(
+                                        label = stringResource(R.string.method_soap_water),
+                                        value = md.soapAndWaterCount,
+                                        color = SlateSecondary
+                                    ),
+                                    PieSlice(
+                                        label = stringResource(R.string.method_not_applicable),
+                                        value = md.notApplicableCount,
+                                        color = NonCompliantRed.copy(alpha = 0.78f)
+                                    )
+                                ),
+                                centerValue = overall.total.toString(),
+                                centerLabel = "Total"
+                            )
                             HorizontalBarMetricRow(
                                 label = stringResource(R.string.method_handrub),
-                                countText = "${md.handrubCount} dari ${md.performedTotal} tindakan",
+                                countText = "${md.handrubCount} dari ${md.performedTotal} tindakan dilakukan",
                                 percent = md.handrubPercent,
                                 barColor = MaterialTheme.colorScheme.primary
                             )
                             HorizontalBarMetricRow(
                                 label = stringResource(R.string.method_soap_water),
-                                countText = "${md.soapAndWaterCount} dari ${md.performedTotal} tindakan",
+                                countText = "${md.soapAndWaterCount} dari ${md.performedTotal} tindakan dilakukan",
                                 percent = md.soapAndWaterPercent,
                                 barColor = SlateSecondary
                             )
-                            if (md.notApplicableCount > 0) {
-                                Text(
-                                    text = "Tidak berlaku (tidak dilakukan): ${md.notApplicableCount} observasi",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
                     }
 
-                    // Glove Distribution
+                    // Glove Distribution (Pie + Bars)
                     val gd = report.gloveDistribution
                     SectionCard(
-                        title = stringResource(R.string.dashboard_gloves),
+                        title = stringResource(R.string.dashboard_pie_gloves),
                         subtitle = stringResource(R.string.dashboard_gloves_note)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            DonutPieChart(
+                                slices = listOf(
+                                    PieSlice(
+                                        label = stringResource(R.string.label_yes),
+                                        value = gd.yesCount,
+                                        color = CautionAmber
+                                    ),
+                                    PieSlice(
+                                        label = stringResource(R.string.label_no),
+                                        value = gd.noCount,
+                                        color = SlateSecondary
+                                    ),
+                                    PieSlice(
+                                        label = stringResource(R.string.label_not_applicable),
+                                        value = gd.notApplicableCount,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                ),
+                                centerValue = gd.applicableTotal.toString(),
+                                centerLabel = "Ya + Tidak"
+                            )
                             HorizontalBarMetricRow(
                                 label = stringResource(R.string.label_yes),
                                 countText = "${gd.yesCount} dari ${gd.applicableTotal} observasi (Ya + Tidak)",
@@ -256,18 +352,6 @@ fun DashboardScreen(
                                 percent = gd.noPercent,
                                 barColor = SlateSecondary
                             )
-                            Text(
-                                text = "Tidak Berlaku (dikecualikan dari persentase): ${gd.notApplicableCount} observasi",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Trend chart (simple accessible vertical columns)
-                    if (report.trends.size > 1) {
-                        SectionCard(title = stringResource(R.string.dashboard_trends)) {
-                            ComplianceTrendBars(points = report.trends.takeLast(12))
                         }
                     }
 
@@ -285,61 +369,74 @@ fun DashboardScreen(
             onApply = viewModel::onApplyCustomRange
         )
     }
+
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            icon = {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(999.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.about_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AboutInfoRow(
+                        label = stringResource(R.string.about_app_label),
+                        value = stringResource(R.string.app_name)
+                    )
+                    AboutInfoRow(
+                        label = stringResource(R.string.about_version_label),
+                        value = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+                    )
+                    AboutInfoRow(
+                        label = stringResource(R.string.about_author_label),
+                        value = stringResource(R.string.about_author_name)
+                    )
+                    HorizontalDivider()
+                    Text(
+                        text = stringResource(R.string.about_tagline),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutDialog = false }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            }
+        )
+    }
 }
 
 @Composable
-private fun ComplianceTrendBars(points: List<TrendPoint>) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(170.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.Bottom
-    ) {
-        points.forEach { point ->
-            val pct = point.complianceRatePercent ?: 0.0
-            val fraction = (pct / 100.0).toFloat().coerceIn(0.04f, 1f)
-            val color = rateColor(point.complianceRatePercent)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "${point.label}: ${ComplianceCalculator.formatPercent(point.complianceRatePercent)} (${point.compliant}/${point.total})"
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                Text(
-                    text = if (point.complianceRatePercent != null) "${pct.toInt()}%" else "-",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = color,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(100.dp),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .height((100f * fraction).dp)
-                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                            .background(color)
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = point.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
+private fun AboutInfoRow(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 

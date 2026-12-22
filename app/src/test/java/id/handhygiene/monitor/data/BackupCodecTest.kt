@@ -1,0 +1,94 @@
+package id.handhygiene.monitor.data
+
+import id.handhygiene.monitor.data.backup.BackupCodec
+import id.handhygiene.monitor.data.backup.BackupPayload
+import id.handhygiene.monitor.data.local.entity.ObservationEntity
+import id.handhygiene.monitor.data.local.entity.PersonnelIdentityEntity
+import id.handhygiene.monitor.data.local.entity.PersonnelNameAliasEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.util.UUID
+
+class BackupCodecTest {
+
+    @Test
+    fun roundTripPreservesAllEntitiesSpecialCharsAndBatchId() {
+        val pId = UUID.randomUUID().toString()
+        val aId = UUID.randomUUID().toString()
+        val oId = UUID.randomUUID().toString()
+        val batchId = UUID.randomUUID().toString()
+
+        val payload = BackupPayload(
+            exportedAtEpochMs = 1797950000000L,
+            personnel = listOf(
+                PersonnelIdentityEntity(
+                    id = pId,
+                    displayName = "dr. Nurhadi, Sp.PD",
+                    normalizedName = "nurhadi sp pd",
+                    profession = "DOCTOR",
+                    professionDetail = null,
+                    isActive = true,
+                    createdAtEpochMs = 1000L,
+                    updatedAtEpochMs = 2000L
+                )
+            ),
+            aliases = listOf(
+                PersonnelNameAliasEntity(
+                    id = aId,
+                    personnelId = pId,
+                    rawAlias = "Dokter Nurhadi",
+                    normalizedAlias = "nurhadi",
+                    createdAtEpochMs = 1500L
+                )
+            ),
+            observations = listOf(
+                ObservationEntity(
+                    id = oId,
+                    personnelId = pId,
+                    profession = "DOCTOR",
+                    professionDetail = null,
+                    observedNameInput = "dr. Nurhadi",
+                    observedAtEpochMs = 3000L,
+                    moment = "BEFORE_PATIENT_CONTACT",
+                    handHygienePerformed = true,
+                    method = "ALCOHOL_BASED_HANDRUB",
+                    glovesUsed = "NO",
+                    notes = "Baris 1\n\"kutip\" & \\backslash\\ — ok",
+                    createdAtEpochMs = 3000L,
+                    updatedAtEpochMs = 3000L,
+                    deletedAtEpochMs = null,
+                    batchId = batchId
+                )
+            )
+        )
+
+        val encoded = BackupCodec.encode(payload)
+        val decoded = BackupCodec.decode(encoded)
+
+        assertEquals(1, decoded.personnel.size)
+        assertEquals(pId, decoded.personnel.single().id)
+        assertEquals("dr. Nurhadi, Sp.PD", decoded.personnel.single().displayName)
+        assertEquals(1, decoded.aliases.size)
+        assertEquals("Dokter Nurhadi", decoded.aliases.single().rawAlias)
+        assertEquals(1, decoded.observations.size)
+        val obs = decoded.observations.single()
+        assertEquals(oId, obs.id)
+        assertEquals(batchId, obs.batchId)
+        assertEquals("Baris 1\n\"kutip\" & \\backslash\\ — ok", obs.notes)
+        assertNull(obs.deletedAtEpochMs)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsTamperedBackupChecksum() {
+        val payload = BackupPayload(
+            exportedAtEpochMs = 1000L,
+            personnel = emptyList(),
+            aliases = emptyList(),
+            observations = emptyList()
+        )
+        val encoded = BackupCodec.encode(payload)
+        val tampered = encoded.replace("\"personnel\":[]", "\"personnel\":[ ]")
+        BackupCodec.decode(tampered)
+    }
+}

@@ -68,6 +68,21 @@ interface PersonnelDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAliasIfAbsent(alias: PersonnelNameAliasEntity)
+
+    @Query("SELECT * FROM personnel_identities ORDER BY created_at_epoch_ms ASC")
+    suspend fun getAll(): List<PersonnelIdentityEntity>
+
+    @Query("SELECT * FROM personnel_name_aliases ORDER BY created_at_epoch_ms ASC")
+    suspend fun getAllAliases(): List<PersonnelNameAliasEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<PersonnelIdentityEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAliases(aliases: List<PersonnelNameAliasEntity>)
+
+    @Query("SELECT COUNT(*) FROM personnel_identities")
+    suspend fun countAll(): Int
 }
 
 @Dao
@@ -134,6 +149,18 @@ interface ObservationDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: ObservationEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(entities: List<ObservationEntity>)
+
+    @Query("SELECT * FROM observations ORDER BY observed_at_epoch_ms ASC")
+    suspend fun getAllIncludingDeleted(): List<ObservationEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<ObservationEntity>)
+
+    @Query("SELECT COUNT(*) FROM observations WHERE deleted_at_epoch_ms IS NULL")
+    suspend fun countActiveAll(): Int
 
     @Update
     suspend fun update(entity: ObservationEntity)

@@ -132,6 +132,25 @@ class NameIdentityMatchingTest {
     }
 
     @Test
+    fun prefixAutocompleteFindsDrNurhadiWhenTypingDrN() = runTest {
+        val drNurhadi = person("dr. Nurhadi", Profession.DOCTOR)
+        val drNadia = person("dr. Nadia Putri", Profession.DOCTOR)
+        val matcher = PureKotlinNameMatcher(normalizer) {
+            listOf(
+                IdentityCandidateSource(drNurhadi, emptyList()),
+                IdentityCandidateSource(drNadia, emptyList())
+            )
+        }
+
+        val result = matcher.findCandidates("dr n", Profession.DOCTOR)
+        assertTrue(result is IdentityResolutionResult.PrefixSuggestions)
+        val candidates = (result as IdentityResolutionResult.PrefixSuggestions).candidates
+        assertEquals(2, candidates.size)
+        assertTrue(candidates.all { it.matchType == MatchType.PREFIX_AUTOCOMPLETE })
+        assertTrue(candidates.any { it.identity.id == drNurhadi.id })
+    }
+
+    @Test
     fun inactivePersonnelExcludedFromActiveSuggestions() = runTest {
         val inactive = person("dr. Lama", Profession.DOCTOR, isActive = false)
         val matcher = PureKotlinNameMatcher(normalizer) {

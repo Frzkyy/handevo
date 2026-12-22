@@ -58,3 +58,16 @@ The following remain open for hospital/PPI validation before clinical production
   - Affected requirements: `02-ARCHITECTURE.md`, `03-DATA-MODEL-AND-BUSINESS-RULES.md`, `05-REPORTING-AND-EXCEL.md`.
   - Database migration impact: Initial Room schema version 1 includes `deletedAt` nullable column on `observations` for soft-delete/undo.
   - Test impact: Add unit tests for `NameNormalizer`, `NameMatcher`, compliance calculations, period boundaries, and XLSX archive/XML integrity; Room DAO tests.
+
+- Date: 2026-12-23
+  - Decision: UX & Availability revisions (`v1.1.0`, Room schema v2) requested by repository owner:
+    - Added accessible **Donut/Pie charts** (Compliance, Method, Gloves) and **Trend Line + Area chart** to the Dashboard.
+    - Upgraded Name Matching with **search-as-you-type prefix autocomplete** (`"dr n"` → `"dr. Nurhadi"`), while preventing partial prefixes from polluting `personnel_name_aliases`.
+    - Upgraded Monitoring Step 3 to a **multi-moment WHO checklist** (`Pilih semua` / `Hapus semua`, atomic batch save linked via `batch_id`, preserving 1-row-per-opportunity invariant). Unchecked moments default to Non-Compliant (5-rule evaluation), with an explicit toggle to omit unchecked moments if desired.
+    - Relabeled `HandHygieneMethod.NOT_APPLICABLE` to **`Tidak ada`** and enforced: ≥1 moment checked requires Handrub or Sabun dan air; 0 moments checked allows blank / `[Tidak ada]`.
+    - Added mandatory pre-save **Recapitulation Confirmation Dialog** showing every checked/unchecked item before writing to SQLite.
+    - Strengthened Availability: enabled SQLite **WAL mode**, explicit `MIGRATION_1_2` (no destructive migration), and **full offline JSON Backup & non-destructive Restore** with SHA-256 checksum verification + database health status in Settings.
+  - Approved by: Repository owner.
+  - Affected requirements: `01-PRODUCT-REQUIREMENTS.md`, `03-DATA-MODEL-AND-BUSINESS-RULES.md`, `04-UI-UX-SPECIFICATION.md`, `09-NAME-IDENTITY-AND-MATCHING.md`.
+  - Database migration impact: Room schema v1 → v2 adds nullable `batch_id` column and `index_observations_batch_id`.
+  - Test impact: 27/27 unit tests passing (including `BackupCodecTest`, prefix autocomplete tests, and multi-moment validation tests).

@@ -190,7 +190,10 @@ private fun HandHygieneRoot(container: AppContainer) {
             }
             composable(Routes.SETTINGS) {
                 val settingsVm: SettingsViewModel = viewModel(
-                    factory = SettingsViewModel.Factory(container.settingsRepository)
+                    factory = SettingsViewModel.Factory(
+                        container.settingsRepository,
+                        container.backupManager
+                    )
                 )
                 SettingsScreen(
                     viewModel = settingsVm,

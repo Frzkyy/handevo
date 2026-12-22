@@ -1,6 +1,7 @@
 package id.handhygiene.monitor
 
 import android.content.Context
+import id.handhygiene.monitor.data.backup.BackupManager
 import id.handhygiene.monitor.data.exporter.ReportExporter
 import id.handhygiene.monitor.data.local.database.AppDatabase
 import id.handhygiene.monitor.data.repository.DataStoreSettingsRepository
@@ -52,6 +53,12 @@ class AppContainer(context: Context) {
     val reportExporter: ReportExporter = ReportExporter(
         context = appContext,
         observationRepository = observationRepository,
+        timeProvider = timeProvider
+    )
+
+    val backupManager: BackupManager = BackupManager(
+        context = appContext,
+        database = database,
         timeProvider = timeProvider
     )
 }

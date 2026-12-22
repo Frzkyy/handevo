@@ -1,0 +1,372 @@
+package id.handhygiene.monitor.data.backup
+
+import id.handhygiene.monitor.data.local.entity.ObservationEntity
+import id.handhygiene.monitor.data.local.entity.PersonnelIdentityEntity
+import id.handhygiene.monitor.data.local.entity.PersonnelNameAliasEntity
+import java.security.MessageDigest
+
+data class BackupPayload(
+    val formatVersion: Int = CURRENT_FORMAT_VERSION,
+    val exportedAtEpochMs: Long,
+    val personnel: List<PersonnelIdentityEntity>,
+    val aliases: List<PersonnelNameAliasEntity>,
+    val observations: List<ObservationEntity>
+) {
+    companion object {
+        const val CURRENT_FORMAT_VERSION = 1
+        const val APP_SIGNATURE = "hand-hygiene-monitor-backup"
+    }
+}
+
+/**
+ * Pure-Kotlin zero-dependency JSON codec with SHA-256 integrity verification
+ * for offline backup & restore. Works identically on Android runtime and JVM tests.
+ */
+object BackupCodec {
+
+    fun encode(payload: BackupPayload): String {
+        val bodyJson = buildBodyJson(payload)
+        val sha256 = sha256Hex(bodyJson)
+        return buildString(bodyJson.length + 180) {
+            append("{")
+            append("\"app\":"); appendJsonString(BackupPayload.APP_SIGNATURE); append(",")
+            append("\"formatVersion\":${payload.formatVersion},")
+            append("\"exportedAtEpochMs\":${payload.exportedAtEpochMs},")
+            append("\"sha256\":"); appendJsonString(sha256); append(",")
+            append("\"data\":$bodyJson")
+            append("}")
+        }
+    }
+
+    fun decode(rawJson: String): BackupPayload {
+        val rootObj = MiniJsonParser(rawJson).parseObject()
+        val app = rootObj["app"] as? String
+            ?: throw IllegalArgumentException("File backup tidak dikenali (field 'app' tidak ditemukan).")
+        if (app != BackupPayload.APP_SIGNATURE) {
+            throw IllegalArgumentException("File bukan backup resmi Monitor Kebersihan Tangan.")
+        }
+
+        val version = (rootObj["formatVersion"] as? Number)?.toInt()
+            ?: throw IllegalArgumentException("Versi format backup tidak valid.")
+        if (version > BackupPayload.CURRENT_FORMAT_VERSION) {
+            throw IllegalArgumentException("Versi backup ($version) lebih baru dari versi aplikasi ini.")
+        }
+
+        val exportedAt = (rootObj["exportedAtEpochMs"] as? Number)?.toLong() ?: 0L
+        val expectedHash = rootObj["sha256"] as? String
+        val dataObj = rootObj["data"] as? Map<*, *>
+            ?: throw IllegalArgumentException("Isi data backup tidak ditemukan atau rusak.")
+
+        // Recompute canonical body JSON when verifying checksum by extracting exact substring if present.
+        if (expectedHash != null) {
+            val marker = "\"data\":"
+            val idx = rawJson.indexOf(marker)
+            if (idx >= 0) {
+                val slice = rawJson.substring(idx + marker.length).trimEnd().removeSuffix("}").trim()
+                val actualHash = sha256Hex(slice)
+                if (!actualHash.equals(expectedHash, ignoreCase = true)) {
+                    throw IllegalArgumentException("Pemeriksaan integritas (checksum) backup gagal. File mungkin rusak atau terpotong.")
+                }
+            }
+        }
+
+        val personnel = parseList(dataObj["personnel"]).map { m ->
+            PersonnelIdentityEntity(
+                id = m.reqString("id"),
+                displayName = m.reqString("displayName"),
+                normalizedName = m.reqString("normalizedName"),
+                profession = m.reqString("profession"),
+                professionDetail = m.optString("professionDetail"),
+                isActive = m.reqBool("isActive"),
+                createdAtEpochMs = m.reqLong("createdAtEpochMs"),
+                updatedAtEpochMs = m.reqLong("updatedAtEpochMs")
+            )
+        }
+
+        val aliases = parseList(dataObj["aliases"]).map { m ->
+            PersonnelNameAliasEntity(
+                id = m.reqString("id"),
+                personnelId = m.reqString("personnelId"),
+                rawAlias = m.reqString("rawAlias"),
+                normalizedAlias = m.reqString("normalizedAlias"),
+                createdAtEpochMs = m.reqLong("createdAtEpochMs")
+            )
+        }
+
+        val observations = parseList(dataObj["observations"]).map { m ->
+            ObservationEntity(
+                id = m.reqString("id"),
+                personnelId = m.optString("personnelId"),
+                profession = m.reqString("profession"),
+                professionDetail = m.optString("professionDetail"),
+                observedNameInput = m.optString("observedNameInput"),
+                observedAtEpochMs = m.reqLong("observedAtEpochMs"),
+                moment = m.reqString("moment"),
+                handHygienePerformed = m.reqBool("handHygienePerformed"),
+                method = m.reqString("method"),
+                glovesUsed = m.reqString("glovesUsed"),
+                notes = m.optString("notes"),
+                createdAtEpochMs = m.reqLong("createdAtEpochMs"),
+                updatedAtEpochMs = m.reqLong("updatedAtEpochMs"),
+                deletedAtEpochMs = m.optLong("deletedAtEpochMs"),
+                batchId = m.optString("batchId")
+            )
+        }
+
+        return BackupPayload(
+            formatVersion = version,
+            exportedAtEpochMs = exportedAt,
+            personnel = personnel,
+            aliases = aliases,
+            observations = observations
+        )
+    }
+
+    private fun buildBodyJson(payload: BackupPayload): String = buildString {
+        append("{\"personnel\":[")
+        payload.personnel.forEachIndexed { idx, p ->
+            if (idx > 0) append(",")
+            append("{")
+            appendField("id", p.id); append(",")
+            appendField("displayName", p.displayName); append(",")
+            appendField("normalizedName", p.normalizedName); append(",")
+            appendField("profession", p.profession); append(",")
+            appendNullableField("professionDetail", p.professionDetail); append(",")
+            append("\"isActive\":${p.isActive},")
+            append("\"createdAtEpochMs\":${p.createdAtEpochMs},")
+            append("\"updatedAtEpochMs\":${p.updatedAtEpochMs}")
+            append("}")
+        }
+        append("],\"aliases\":[")
+        payload.aliases.forEachIndexed { idx, a ->
+            if (idx > 0) append(",")
+            append("{")
+            appendField("id", a.id); append(",")
+            appendField("personnelId", a.personnelId); append(",")
+            appendField("rawAlias", a.rawAlias); append(",")
+            appendField("normalizedAlias", a.normalizedAlias); append(",")
+            append("\"createdAtEpochMs\":${a.createdAtEpochMs}")
+            append("}")
+        }
+        append("],\"observations\":[")
+        payload.observations.forEachIndexed { idx, o ->
+            if (idx > 0) append(",")
+            append("{")
+            appendField("id", o.id); append(",")
+            appendNullableField("personnelId", o.personnelId); append(",")
+            appendField("profession", o.profession); append(",")
+            appendNullableField("professionDetail", o.professionDetail); append(",")
+            appendNullableField("observedNameInput", o.observedNameInput); append(",")
+            append("\"observedAtEpochMs\":${o.observedAtEpochMs},")
+            appendField("moment", o.moment); append(",")
+            append("\"handHygienePerformed\":${o.handHygienePerformed},")
+            appendField("method", o.method); append(",")
+            appendField("glovesUsed", o.glovesUsed); append(",")
+            appendNullableField("notes", o.notes); append(",")
+            append("\"createdAtEpochMs\":${o.createdAtEpochMs},")
+            append("\"updatedAtEpochMs\":${o.updatedAtEpochMs},")
+            append("\"deletedAtEpochMs\":${o.deletedAtEpochMs ?: "null"},")
+            appendNullableField("batchId", o.batchId)
+            append("}")
+        }
+        append("]}")
+    }
+
+    private fun StringBuilder.appendField(key: String, value: String) {
+        appendJsonString(key); append(":"); appendJsonString(value)
+    }
+
+    private fun StringBuilder.appendNullableField(key: String, value: String?) {
+        appendJsonString(key); append(":")
+        if (value == null) append("null") else appendJsonString(value)
+    }
+
+    private fun StringBuilder.appendJsonString(value: String) {
+        append('"')
+        for (ch in value) {
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (ch.code < 0x20) {
+                    append("\\u${ch.code.toString(16).padStart(4, '0')}")
+                } else {
+                    append(ch)
+                }
+            }
+        }
+        append('"')
+    }
+
+    private fun sha256Hex(text: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun parseList(value: Any?): List<Map<String, Any?>> {
+        val list = value as? List<*> ?: return emptyList()
+        return list.map { item ->
+            @Suppress("UNCHECKED_CAST")
+            (item as? Map<String, Any?>)
+                ?: throw IllegalArgumentException("Struktur item backup tidak valid.")
+        }
+    }
+
+    private fun Map<String, Any?>.reqString(key: String): String =
+        this[key] as? String ?: throw IllegalArgumentException("Field '$key' hilang atau tidak valid.")
+
+    private fun Map<String, Any?>.optString(key: String): String? =
+        this[key] as? String
+
+    private fun Map<String, Any?>.reqBool(key: String): Boolean =
+        this[key] as? Boolean ?: throw IllegalArgumentException("Field '$key' hilang atau tidak valid.")
+
+    private fun Map<String, Any?>.reqLong(key: String): Long =
+        (this[key] as? Number)?.toLong() ?: throw IllegalArgumentException("Field '$key' hilang atau tidak valid.")
+
+    private fun Map<String, Any?>.optLong(key: String): Long? =
+        (this[key] as? Number)?.toLong()
+
+    private class MiniJsonParser(private val src: String) {
+        private var pos = 0
+
+        fun parseObject(): Map<String, Any?> {
+            skipWs()
+            val v = readValue()
+            skipWs()
+            if (pos != src.length) throw IllegalArgumentException("Karakter tak terduga di akhir JSON.")
+            @Suppress("UNCHECKED_CAST")
+            return v as? Map<String, Any?> ?: throw IllegalArgumentException("Akar JSON harus berupa objek.")
+        }
+
+        private fun readValue(): Any? {
+            skipWs()
+            if (pos >= src.length) throw IllegalArgumentException("JSON terpotong.")
+            return when (src[pos]) {
+                '{' -> readObject()
+                '[' -> readArray()
+                '"' -> readString()
+                't' -> { expectLiteral("true"); true }
+                'f' -> { expectLiteral("false"); false }
+                'n' -> { expectLiteral("null"); null }
+                '-', in '0'..'9' -> readNumber()
+                else -> throw IllegalArgumentException("Token JSON tidak valid pada posisi $pos.")
+            }
+        }
+
+        private fun readObject(): Map<String, Any?> {
+            expect('{')
+            val map = LinkedHashMap<String, Any?>()
+            skipWs()
+            if (peek() == '}') {
+                pos++; return map
+            }
+            while (true) {
+                skipWs()
+                val key = readString()
+                skipWs()
+                expect(':')
+                val value = readValue()
+                map[key] = value
+                skipWs()
+                when (peek()) {
+                    ',' -> pos++
+                    '}' -> { pos++; return map }
+                    else -> throw IllegalArgumentException("Diharapkan ',' atau '}' pada posisi $pos.")
+                }
+            }
+        }
+
+        private fun readArray(): List<Any?> {
+            expect('[')
+            val list = ArrayList<Any?>()
+            skipWs()
+            if (peek() == ']') {
+                pos++; return list
+            }
+            while (true) {
+                list.add(readValue())
+                skipWs()
+                when (peek()) {
+                    ',' -> pos++
+                    ']' -> { pos++; return list }
+                    else -> throw IllegalArgumentException("Diharapkan ',' atau ']' pada posisi $pos.")
+                }
+            }
+        }
+
+        private fun readString(): String {
+            expect('"')
+            val sb = StringBuilder()
+            while (pos < src.length) {
+                val ch = src[pos++]
+                if (ch == '"') return sb.toString()
+                if (ch == '\\') {
+                    if (pos >= src.length) throw IllegalArgumentException("Escape sequence tidak lengkap.")
+                    when (val esc = src[pos++]) {
+                        '"', '\\', '/' -> sb.append(esc)
+                        'b' -> sb.append('\b')
+                        'f' -> sb.append('\u000C')
+                        'n' -> sb.append('\n')
+                        'r' -> sb.append('\r')
+                        't' -> sb.append('\t')
+                        'u' -> {
+                            if (pos + 4 > src.length) throw IllegalArgumentException("Unicode escape tidak lengkap.")
+                            val hex = src.substring(pos, pos + 4)
+                            sb.append(hex.toInt(16).toChar())
+                            pos += 4
+                        }
+                        else -> throw IllegalArgumentException("Escape character tidak dikenal: \\$esc")
+                    }
+                } else {
+                    sb.append(ch)
+                }
+            }
+            throw IllegalArgumentException("String JSON tidak ditutup.")
+        }
+
+        private fun readNumber(): Number {
+            val start = pos
+            if (peek() == '-') pos++
+            while (pos < src.length && src[pos].isDigit()) pos++
+            var isFloat = false
+            if (peek() == '.') {
+                isFloat = true
+                pos++
+                while (pos < src.length && src[pos].isDigit()) pos++
+            }
+            if (peek() == 'e' || peek() == 'E') {
+                isFloat = true
+                pos++
+                if (peek() == '+' || peek() == '-') pos++
+                while (pos < src.length && src[pos].isDigit()) pos++
+            }
+            val token = src.substring(start, pos)
+            return if (isFloat) token.toDouble() else token.toLong()
+        }
+
+        private fun expectLiteral(literal: String) {
+            if (!src.startsWith(literal, pos)) {
+                throw IllegalArgumentException("Diharapkan '$literal' pada posisi $pos.")
+            }
+            pos += literal.length
+        }
+
+        private fun expect(expected: Char) {
+            if (pos >= src.length || src[pos] != expected) {
+                throw IllegalArgumentException("Diharapkan '$expected' pada posisi $pos.")
+            }
+            pos++
+        }
+
+        private fun peek(): Char? = if (pos < src.length) src[pos] else null
+
+        private fun skipWs() {
+            while (pos < src.length && src[pos].isWhitespace()) pos++
+        }
+    }
+}

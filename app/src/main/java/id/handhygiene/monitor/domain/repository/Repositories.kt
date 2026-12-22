@@ -65,12 +65,37 @@ data class SaveObservationCommand(
     val notes: String? = null
 )
 
+data class SaveObservationBatchItem(
+    val moment: WhoMoment,
+    val handHygienePerformed: Boolean,
+    val method: HandHygieneMethod
+)
+
+data class SaveObservationBatchCommand(
+    val personnelId: UUID? = null,
+    val createNewPersonnelName: String? = null,
+    val confirmAliasForExistingId: String? = null,
+    val profession: Profession,
+    val professionDetail: String? = null,
+    val observedNameInput: String? = null,
+    val observedAt: Instant,
+    val items: List<SaveObservationBatchItem>,
+    val glovesUsed: GloveUsage,
+    val notes: String? = null
+)
+
+data class DatabaseHealth(
+    val personnelCount: Int,
+    val activeObservationCount: Int
+)
+
 interface ObservationRepository {
     fun observeInRange(timeRange: TimeRange): Flow<List<ObservationWithPersonnel>>
     suspend fun getInRangeSnapshot(timeRange: TimeRange): List<ObservationWithPersonnel>
     suspend fun getById(id: UUID): ObservationWithPersonnel?
     suspend fun countInRange(timeRange: TimeRange): Int
     suspend fun saveObservation(command: SaveObservationCommand): Observation
+    suspend fun saveObservationsBatch(command: SaveObservationBatchCommand): List<Observation>
     suspend fun softDelete(id: UUID)
     suspend fun restore(id: UUID)
 }

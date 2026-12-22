@@ -2,14 +2,22 @@
 <resources>
     <string name="app_name">Monitor Kebersihan Tangan</string>
 
-    <!-- Navigation -->
-    <string name="nav_dashboard">Ringkasan</string>
-    <string name="nav_monitoring">Observasi</string>
-    <string name="nav_personnel">Tenaga Kesehatan</string>
+    <!-- Navigation (short labels so they never truncate on small screens) -->
+    <string name="nav_dashboard">Beranda</string>
+    <string name="nav_monitoring">Catat</string>
+    <string name="nav_personnel">Tenkes</string>
     <string name="nav_history">Riwayat</string>
     <string name="nav_reports">Laporan</string>
     <string name="nav_settings">Pengaturan</string>
     <string name="action_back">Kembali</string>
+
+    <!-- About -->
+    <string name="about_title">Tentang Aplikasi</string>
+    <string name="about_author_label">Dibuat oleh</string>
+    <string name="about_author_name">Frzkyy</string>
+    <string name="about_version_label">Versi saat ini</string>
+    <string name="about_app_label">Nama aplikasi</string>
+    <string name="about_tagline">Aplikasi offline-first untuk monitoring kepatuhan kebersihan tangan rumah sakit.</string>
 
     <!-- Common -->
     <string name="action_save">Simpan</string>
@@ -56,7 +64,7 @@
     <!-- Methods & Compliance -->
     <string name="method_handrub">Handrub (alkohol)</string>
     <string name="method_soap_water">Sabun dan air</string>
-    <string name="method_not_applicable">Tidak berlaku</string>
+    <string name="method_not_applicable">Tidak ada</string>
     <string name="status_compliant">Patuh</string>
     <string name="status_non_compliant">Tidak Patuh</string>
     <string name="gloves_yes">Ya, memakai sarung tangan</string>
@@ -88,6 +96,11 @@
     <string name="dashboard_gloves">Penggunaan Sarung Tangan</string>
     <string name="dashboard_gloves_note">Persentase Ya/Tidak dihitung tanpa memasukkan \"Tidak Berlaku\". Sarung tangan tidak menggantikan kebersihan tangan.</string>
     <string name="dashboard_trends">Tren Kepatuhan</string>
+    <string name="dashboard_pie_compliance">Proporsi Kepatuhan (Pie Chart)</string>
+    <string name="dashboard_pie_methods">Proporsi Metode (Pie Chart)</string>
+    <string name="dashboard_pie_gloves">Proporsi Sarung Tangan (Pie Chart)</string>
+    <string name="dashboard_trend_subtitle">Persentase kepatuhan dari waktu ke waktu</string>
+    <string name="dashboard_trend_single_point">Tambahkan observasi di beberapa hari/bulan untuk melihat garis tren.</string>
     <string name="dashboard_empty_title">Tidak ada data untuk periode yang dipilih</string>
     <string name="dashboard_empty_subtitle">Mulai catat observasi kebersihan tangan untuk melihat statistik di sini.</string>
     <string name="dashboard_empty_cta">Mulai Observasi</string>
@@ -100,9 +113,13 @@
     <string name="monitoring_step_name">2. Nama orang (opsional)</string>
     <string name="monitoring_name_label">Nama orang (opsional)</string>
     <string name="monitoring_name_helper">Tidak tahu namanya? Lewati saja.</string>
+    <string name="monitoring_pick_existing">Pilih dari orang yang sudah ada</string>
+    <string name="monitoring_pick_existing_title">Pilih Tenaga Kesehatan</string>
+    <string name="monitoring_pick_existing_empty">Belum ada tenaga kesehatan aktif tersimpan. Tambahkan di tab Tenkes atau ketik nama baru.</string>
     <string name="monitoring_skip_name">Lewati nama</string>
     <string name="monitoring_name_skipped">Observasi akan disimpan tanpa nama.</string>
     <string name="monitoring_change_name">Isi nama</string>
+    <string name="monitoring_match_prefix_title">Saran tenaga kesehatan tersimpan</string>
     <string name="monitoring_match_exact_title">Ditemukan nama yang sama</string>
     <string name="monitoring_match_exact_multi_title">Ada beberapa orang dengan nama sama. Pilih yang sesuai:</string>
     <string name="monitoring_match_fuzzy_title">Mungkin orang yang sama?</string>
@@ -113,25 +130,42 @@
     <string name="monitoring_new_person_badge">Akan dicatat sebagai orang baru: %1$s</string>
     <string name="monitoring_unconfirmed_name_hint">Pilih salah satu saran, pilih \"Catat sebagai orang baru\", atau tekan \"Lewati nama\".</string>
     <string name="monitoring_step_moment">3. Momen Kebersihan Tangan (WHO)</string>
+    <string name="monitoring_moment_multi_hint">Centang semua momen yang dipatuhi tenaga kesehatan. Bisa pilih semua.</string>
+    <string name="monitoring_select_all_moments">Pilih semua</string>
+    <string name="monitoring_clear_all_moments">Hapus semua</string>
+    <string name="monitoring_moments_checked_count">%1$d dari 5 momen dicentang</string>
+    <string name="monitoring_evaluate_all_label">Catat momen tidak dicentang sebagai Tidak Patuh (evaluasi 5 aturan)</string>
     <string name="monitoring_step_performed">4. Kebersihan tangan dilakukan?</string>
     <string name="monitoring_performed_yes">Ya, Dilakukan</string>
     <string name="monitoring_performed_no">Tidak Dilakukan</string>
-    <string name="monitoring_step_method">5. Metode yang digunakan</string>
-    <string name="monitoring_method_na_info">Metode otomatis \"Tidak berlaku\" karena kebersihan tangan tidak dilakukan.</string>
-    <string name="monitoring_step_gloves">6. Menggunakan sarung tangan?</string>
+    <string name="monitoring_performed_derived_yes">Otomatis \"Ya\" untuk %1$d momen yang dicentang.</string>
+    <string name="monitoring_performed_derived_zero">Tidak ada momen yang dicentang — semua 5 momen akan dinilai Tidak Patuh (0/5).</string>
+    <string name="monitoring_step_method">4. Metode yang digunakan</string>
+    <string name="monitoring_step_method_edit">5. Metode yang digunakan</string>
+    <string name="monitoring_method_required_hint">Wajib diisi karena minimal 1 momen di nomor 3 dicentang.</string>
+    <string name="monitoring_method_optional_hint">Tidak ada momen dicentang, metode boleh kosong atau pilih \"Tidak ada\".</string>
+    <string name="monitoring_method_na_info">Metode otomatis \"Tidak ada\" karena kebersihan tangan tidak dilakukan.</string>
+    <string name="monitoring_step_gloves">5. Menggunakan sarung tangan?</string>
+    <string name="monitoring_step_gloves_edit">6. Menggunakan sarung tangan?</string>
     <string name="monitoring_gloves_reminder">Sarung tangan tidak menggantikan kebersihan tangan.</string>
-    <string name="monitoring_step_notes">7. Catatan (opsional)</string>
+    <string name="monitoring_step_notes">6. Catatan (opsional)</string>
+    <string name="monitoring_step_notes_edit">7. Catatan (opsional)</string>
     <string name="monitoring_notes_label">Catatan observasi (tanpa nama/data pasien)</string>
-    <string name="monitoring_save_button">Simpan Observasi</string>
-    <string name="monitoring_update_button">Simpan Perubahan</string>
+    <string name="monitoring_save_button">Tinjau &amp; Simpan Observasi</string>
+    <string name="monitoring_update_button">Tinjau &amp; Simpan Perubahan</string>
     <string name="monitoring_saving">Menyimpan…</string>
     <string name="monitoring_saved_title">Observasi berhasil disimpan</string>
     <string name="monitoring_saved_update">Perubahan observasi berhasil disimpan</string>
     <string name="monitoring_record_another">Catat Observasi Lagi</string>
+    <string name="monitoring_recap_title">Konfirmasi Ringkasan Observasi</string>
+    <string name="monitoring_recap_subtitle">Periksa kembali data sebelum disimpan agar tidak ada salah tekan.</string>
+    <string name="monitoring_recap_confirm">Konfirmasi &amp; Simpan</string>
+    <string name="monitoring_recap_review_again">Periksa Lagi</string>
+    <string name="monitoring_recap_zero_warning">Perhatian: Tidak ada momen yang dicentang. Seluruh 5 momen akan dicatat sebagai Tidak Patuh (0/5) dengan metode \"Tidak ada\".</string>
     <string name="monitoring_error_profession">Pilih profesi terlebih dahulu.</string>
-    <string name="monitoring_error_moment">Pilih salah satu dari 5 momen WHO.</string>
+    <string name="monitoring_error_moment">Pilih minimal satu momen WHO atau aktifkan evaluasi 5 aturan.</string>
     <string name="monitoring_error_performed">Pilih apakah kebersihan tangan dilakukan atau tidak.</string>
-    <string name="monitoring_error_method">Pilih metode (Handrub atau Sabun dan air).</string>
+    <string name="monitoring_error_method">Pilih metode (Handrub atau Sabun dan air) karena ada momen yang dicentang.</string>
     <string name="monitoring_error_gloves">Pilih status penggunaan sarung tangan.</string>
     <string name="monitoring_error_notes_length">Catatan maksimal %1$d karakter.</string>
     <string name="monitoring_error_name_confirmation">Konfirmasi nama orang yang ditemukan, catat sebagai orang baru, atau lewati nama.</string>
@@ -207,5 +241,12 @@
     <string name="settings_privacy_body">Aplikasi ini bekerja 100% offline. Tidak ada data pasien yang dikumpulkan, tidak ada akun, dan tidak ada pengiriman data ke internet. Pergantian tanggal tidak pernah menghapus riwayat observasi.</string>
     <string name="settings_clinical_note_title">Validasi Klinis PPI</string>
     <string name="settings_clinical_note_body">Definisi WHO Five Moments dan rumus kepatuhan perlu divalidasi oleh tim PPI rumah sakit sebelum penggunaan produksi.</string>
+    <string name="settings_backup_title">Cadangan &amp; Pemulihan Data (Availability)</string>
+    <string name="settings_backup_body">Simpan salinan penuh database (format JSON dengan checksum SHA-256) ke penyimpanan pilihan agar data tetap aman meski perangkat diganti atau direset.</string>
+    <string name="settings_db_health">Status Database: %1$d tenaga kesehatan • %2$d observasi aktif • Mode WAL aktif</string>
+    <string name="settings_backup_export">Simpan Cadangan (.json)</string>
+    <string name="settings_backup_restore">Pulihkan dari Cadangan</string>
+    <string name="settings_backup_success">Cadangan tersimpan: %1$d tenaga kesehatan, %2$d observasi.</string>
+    <string name="settings_restore_success">Pemulihan berhasil (aman, tidak menghapus data lain): %1$d tenaga kesehatan, %2$d observasi digabungkan.</string>
     <string name="settings_version">Versi aplikasi: %1$s</string>
 </resources>
