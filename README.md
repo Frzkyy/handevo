@@ -15,6 +15,12 @@
   <strong>Oleh:</strong> Said Fairuz Zacky
 </p>
 
+<p align="center">
+  <a href="https://github.com/Frzkyy/handevo/raw/main/releases/Handevo-v2.0.0.apk">
+    <img src="https://img.shields.io/badge/Download_APK-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download APK untuk Android" height="48" />
+  </a>
+</p>
+
 ---
 
 ## Unduh APK
