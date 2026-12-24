@@ -46,10 +46,24 @@ data class Observation(
     val deletedAt: Instant? = null,
     val batchId: UUID? = null
 ) {
+    /**
+     * Compliance rule:
+     * - Method must be Handwash (SOAP_AND_WATER) or Handrub (ALCOHOL_BASED_HANDRUB) — NOT "Tidak".
+     * - For Moment 3 (After body fluid exposure risk), gloves (GloveUsage.YES) are MANDATORY;
+     *   missing gloves renders Moment 3 non-compliant even if hand hygiene was performed.
+     */
     val isCompliant: Boolean
-        get() = handHygienePerformed &&
-            (method == HandHygieneMethod.ALCOHOL_BASED_HANDRUB ||
-                method == HandHygieneMethod.SOAP_AND_WATER)
+        get() {
+            val methodOk = handHygienePerformed &&
+                (method == HandHygieneMethod.ALCOHOL_BASED_HANDRUB ||
+                    method == HandHygieneMethod.SOAP_AND_WATER)
+            if (!methodOk) return false
+            return if (moment.requiresGloves) {
+                glovesUsed == GloveUsage.YES
+            } else {
+                true
+            }
+        }
 
     val isValidOpportunity: Boolean
         get() = when {

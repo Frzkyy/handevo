@@ -165,7 +165,7 @@ fun PersonnelScreen(
                         ),
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
-                    Profession.entries.forEach { prof ->
+                    Profession.activeEntries.forEach { prof ->
                         FilterChip(
                             selected = state.professionFilter == prof,
                             onClick = { viewModel.onProfessionFilterChanged(prof) },
@@ -268,7 +268,7 @@ fun PersonnelScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Profession.entries.forEach { prof ->
+                        Profession.activeEntries.forEach { prof ->
                             FilterChip(
                                 selected = state.editorProfession == prof,
                                 onClick = { viewModel.onEditorProfessionChanged(prof) },
@@ -283,6 +283,8 @@ fun PersonnelScreen(
                             onValueChange = viewModel::onEditorProfessionDetailChanged,
                             label = { Text(stringResource(R.string.profession_detail_label)) },
                             placeholder = { Text(stringResource(R.string.profession_detail_hint)) },
+                            isError = state.editorProfessionDetailError != null,
+                            supportingText = state.editorProfessionDetailError?.let { msg -> { Text(msg) } },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )

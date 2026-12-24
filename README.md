@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Versi:</strong> 2.0.0 &nbsp;|&nbsp;
+  <strong>Versi:</strong> 2.1.0 &nbsp;|&nbsp;
   <strong>Platform:</strong> Android 8.0+ (API 26–35) &nbsp;|&nbsp;
   <strong>Mode:</strong> 100% Offline
 </p>
@@ -26,15 +26,15 @@
 
 | Atribut | Detail |
 |---|---|
-| **File APK** | [`releases/Handevo-v2.0.0.apk`](releases/Handevo-v2.0.0.apk) |
-| **Versi** | `2.0.0` (`versionCode: 6`) |
-| **Ukuran File** | `17.91 MB` (`18,777,598` bytes) |
+| **File APK** | [`releases/Handevo-v2.1.0.apk`](releases/Handevo-v2.1.0.apk) |
+| **Versi** | `2.1.0` (`versionCode: 7`) |
+| **Ukuran File** | `17.86 MB` (`18,726,450` bytes) |
 | **Package ID** | `id.handhygiene.monitor` |
-| **SHA-256** | `F6242F113B9D555BDECDDF97F8C4CDBA6EA64539DC536C9AE9C9C12EF980F2C2` |
+| **SHA-256** | `5BD022C203BBFF52CBC5335D665340C86859B9C7B1F71C11DA89CB96CC68F9C1` |
 
 ### Cara Install di Android
-1. Unduh file [`Handevo-v2.0.0.apk`](releases/Handevo-v2.0.0.apk) ke perangkat Android.
-2. Buka **File Manager** → temukan file `Handevo-v2.0.0.apk` → ketuk untuk menginstal.
+1. Unduh file [`Handevo-v2.1.0.apk`](releases/Handevo-v2.1.0.apk) ke perangkat Android.
+2. Buka **File Manager** → temukan file `Handevo-v2.1.0.apk` → ketuk untuk menginstal.
 3. Jika diminta izin **Instal aplikasi tidak dikenal**, aktifkan lalu lanjutkan instalasi.
 4. Jika memperbarui dari versi sebelumnya (`1.x`), data lama tetap tersimpan aman (migrasi database non-destruktif).
 
@@ -58,29 +58,31 @@
 - **Beranda (Ringkasan & Grafik)**
   - Kartu KPI: **Total Tenkes**, **Tingkat Kepatuhan**, **Patuh**, dan **Tidak Patuh**.
   - Filter periode: *Hari ini*, *Minggu ini*, *Bulan ini*, *Tahun ini*, *Semua waktu*, dan *Rentang khusus*.
-  - Tampilan berdampingan **`Proporsi | Trend`** (**Pie Chart | Trend Line Chart**) untuk:
-    1. Total kepatuhan semua profesi.
-    2. 5 Momen Kebersihan Tangan WHO (dengan format ringkas `X/Y patuh`).
-    3. Distribusi metode (`Handrub`, `Sabun dan air`, `Tidak ada`).
-    4. Distribusi penggunaan sarung tangan (`Ya`, `Tidak`, `Tidak Berlaku`).
-    5. Analisis interaktif per profesi (`Dokter`, `Perawat`, `Mahasiswa`, `Profesi Lainnya`).
+  - Tampilan berdampingan **`Diagram Batang | Trend`** (**Vertical Bar Chart | Trend Line Chart**) untuk:
+    1. Kepatuhan total semua profesi (`Patuh` vs `Tidak`).
+    2. Kepatuhan 5 Momen Kebersihan Tangan WHO (`M1`–`M5`, format ringkas `X/Y patuh`).
+    3. Analisis interaktif per profesi (`Dokter`, `Perawat`, `Profesi Lainnya` beserta rincian jenis profesi di dalamnya).
   - Tombol **`(i)` Tentang Aplikasi** menampilkan logo Handevo, nama aplikasi, versi saat ini, dan pembuat.
-- **Catat Observasi (6 Langkah)**
-  1. Pilih **Profesi** (wajib).
+- **Catat Observasi (4 Langkah)**
+  1. Pilih **Profesi** (`Dokter`, `Perawat`, atau `Profesi Lainnya`). Jika memilih `Profesi Lainnya`, **jenis profesi wajib diisi** (mis. `Apoteker`, `CS`, `Labor`).
   2. Isi **Nama orang** (opsional) dengan saran otomatis saat mengetik, tombol **`Pilih dari orang yang sudah ada`**, atau **`Lewati nama`**.
-  3. Centang **5 Momen WHO** (multi-pilih, tersedia tombol **`Pilih semua`** dan **`Hapus semua`**).
-  4. Pilih **Metode** (`Handrub (alkohol)`, `Sabun dan air`, atau `[Tidak ada]`). Jika ≥ 1 momen dicentang, metode wajib diisi; jika 0 momen dicentang, metode boleh kosong / `[Tidak ada]`.
-  5. Pilih status **Sarung tangan** (`Ya`, `Tidak`, `Tidak Berlaku`).
-  6. Tambahkan **Catatan** (opsional, tanpa data pribadi pasien).
+  3. Isi **Kebersihan Tangan (5 Momen WHO)** per poin:
+     - **M1** (*Sebelum kontak pasien*): `Handwash` / `Handrub` / `Tidak`
+     - **M2** (*Sebelum tindakan aseptik*): `Handwash` / `Handrub` / `Tidak`
+     - **M3** (*Setelah risiko cairan tubuh*): `Handwash` / `Handrub` / `Tidak` **+ wajib** `Sarung tangan` / `Tidak`
+     - **M4** (*Setelah kontak pasien*): `Handwash` / `Handrub` / `Tidak`
+     - **M5** (*Setelah kontak lingkungan pasien*): `Handwash` / `Handrub` / `Tidak`
+  4. Tambahkan **Catatan** (opsional, tanpa data pribadi pasien).
   - Sebelum disimpan, muncul **Dialog Konfirmasi Rekapitulasi** untuk mencegah salah tekan.
-  - Aturan evaluasi kepatuhan: **Patuh hanya jika `5/5` Momen WHO dilakukan**; selain itu (`0/5`–`4/5`), termasuk meski memakai hand sanitizer atau sarung tangan, dihitung **Tidak Patuh**.
+  - **Aturan Kepatuhan:** suatu momen dinilai **Patuh** jika tidak memilih `Tidak` (`Handwash` atau `Handrub`), dan khusus **M3** wajib memakai **`Sarung tangan`**. Evaluasi keseluruhan dinyatakan **Patuh** jika seluruh `5/5` momen patuh.
 - **Manajemen Tenaga Kesehatan (`Tenkes`)**
-  - Tambah, ubah, cari, filter profesi, nonaktifkan, dan aktifkan kembali tenaga kesehatan tanpa menghapus riwayat observasi.
+  - Tambah, ubah, cari, filter profesi (`Dokter`, `Perawat`, `Profesi Lainnya` dengan keterangan wajib), nonaktifkan, dan aktifkan kembali tenaga kesehatan tanpa menghapus riwayat observasi.
 - **Riwayat Harian**
   - Navigasi antar tanggal dengan pemilih kalender — pergantian hari tidak menghapus data.
   - Edit observasi tanpa duplikasi & hapus aman dengan konfirmasi + **Urungkan (Undo)**.
-- **Laporan Excel (`.xlsx`)**
-  - Mengekspor 5 lembar kerja terformat: *Ringkasan*, *Detail Observasi*, *Rekap Tenaga Kesehatan*, *Rekap Five Moments*, dan *Metode dan Sarung Tangan*.
+- **Laporan & Ekspor Excel (`.xlsx`)**
+  - Menampilkan pratinjau metrik, **Diagram Batang & Trend** (sama seperti Beranda), serta rekap per profesi beserta **rincian `Profesi Lainnya`** (mis. `Apoteker`, `CS`, `Labor`) langsung di tab **Laporan**.
+  - Mengekspor 5 lembar kerja terformat: *Ringkasan* (termasuk tabel rincian `Profesi Lainnya`), *Detail Observasi*, *Rekap Tenaga Kesehatan*, *Rekap Five Moments*, dan *Metode dan Sarung Tangan*.
   - Menggunakan aturan kalkulasi yang sama persis dengan Beranda, dengan validasi arsip sebelum file dinyatakan berhasil disimpan.
 - **Pengaturan & Cadangan Data**
   - Identitas laporan opsional (nama rumah sakit, unit/ruangan, nama pengamat) dan zona waktu.
@@ -91,7 +93,7 @@
 ## Cara Menggunakan Aplikasi
 
 1. Buka tab **Tenkes** untuk menambahkan daftar tenaga kesehatan (opsional — observasi tetap bisa dicatat tanpa nama).
-2. Buka tab **Catat**, lengkapi langkah 1–6, lalu ketuk **Tinjau & Simpan Observasi**.
+2. Buka tab **Catat**, lengkapi langkah 1–4 (termasuk pilihan `Handwash` / `Handrub` / `Tidak` di tiap momen WHO serta status sarung tangan pada poin 3), lalu ketuk **Tinjau & Simpan Observasi**.
 3. Periksa ulang ringkasan di dialog konfirmasi, lalu ketuk **Konfirmasi & Simpan**.
 4. Pantau hasil dan tren kepatuhan di tab **Beranda** (pilih filter periode atau tab profesi sesuai kebutuhan).
 5. Tinjau, ubah, atau hapus catatan per tanggal melalui tab **Riwayat**.
@@ -120,7 +122,7 @@ Versi dependensi mengacu pada [`gradle/libs.versions.toml`](gradle/libs.versions
 | **Preferensi Lokal** | `androidx.datastore:datastore-preferences` | `1.1.1` |
 | **Date / Time** | `java.time` (bawaan Android API 26+) | Platform |
 | **Ekspor Excel (`.xlsx`)** | Writer OOXML SpreadsheetML murni Kotlin | *0 dependensi tambahan* |
-| **Chart (Pie & Trend)** | Jetpack Compose `Canvas` kustom | *0 dependensi tambahan* |
+| **Chart (Batang & Trend)** | Jetpack Compose `Canvas` kustom | *0 dependensi tambahan* |
 | **Backup JSON + SHA-256** | Codec JSON murni Kotlin + `MessageDigest` | *0 dependensi tambahan* |
 | **Pengujian** | JUnit `4.13.2`, Coroutines Test `1.9.0`, Room Testing `2.6.1`, Espresso `3.6.1` | — |
 
@@ -153,6 +155,13 @@ Output build:
 ---
 
 ## Riwayat Versi
+
+### `v2.1.0` (`versionCode: 7`)
+- **Beranda:** Menghapus chart *Handrub/Sabun* dan *Sarung Tangan*, serta mengganti seluruh diagram pie menjadi **Diagram Batang vertikal** (label variabel di bawah tiap batang) berdampingan dengan **Trend Chart**.
+- **Profesi:** Menghapus **Mahasiswa** dari pilihan aktif (data lama tetap aman dibaca). Mengubah keterangan **Profesi Lainnya** menjadi **wajib diisi** (mis. `Apoteker`, `CS`, `Labor`) dengan rincian persentase otomatis di **Laporan** dan **Excel Sheet 1 (`Ringkasan`)**.
+- **Form Catat Observasi:** Pilihan **per momen WHO** — M1, M2, M4, M5 (`Handwash` / `Handrub` / `Tidak`) dan **M3** (*Setelah risiko cairan tubuh*) (`Handwash` / `Handrub` / `Tidak` **+ wajib** `Sarung tangan` / `Tidak`). Patuh = tidak memilih `Tidak` dan khusus M3 wajib memakai sarung tangan.
+- **Tab Laporan:** Menambahkan **Diagram Batang & Trend Chart** yang sama seperti Beranda beserta rincian **Profesi Lainnya**.
+- Seluruh **28/28 unit test lulus**.
 
 ### `v2.0.0` (`versionCode: 6`)
 - Logo resmi **Handevo** dipasang sebagai icon aplikasi (adaptive icon & mipmap `mdpi`–`xxxhdpi`), header Beranda, dan dialog About.

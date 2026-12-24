@@ -68,7 +68,8 @@ data class SaveObservationCommand(
 data class SaveObservationBatchItem(
     val moment: WhoMoment,
     val handHygienePerformed: Boolean,
-    val method: HandHygieneMethod
+    val method: HandHygieneMethod,
+    val glovesUsed: GloveUsage = GloveUsage.NOT_APPLICABLE
 )
 
 data class SaveObservationBatchCommand(
@@ -80,7 +81,7 @@ data class SaveObservationBatchCommand(
     val observedNameInput: String? = null,
     val observedAt: Instant,
     val items: List<SaveObservationBatchItem>,
-    val glovesUsed: GloveUsage,
+    val glovesUsed: GloveUsage = GloveUsage.NOT_APPLICABLE,
     val notes: String? = null
 )
 

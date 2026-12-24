@@ -10,9 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -33,60 +31,53 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.calculator.TrendPoint
 
-data class PieSlice(
-    val label: String,
+data class BarChartItem(
+    val shortLabel: String,
     val value: Int,
+    val maxValue: Int? = null,
     val color: Color,
-    val detailText: String? = null
+    val valueLabel: String? = null
 )
 
 /**
- * Paired two-column analytics card matching:
- *   Proporsi X    |    Trend
- *   Pie Chart     |    Trend Chart
- *   -------- legend & exact counts --------
+ * Paired two-column analytics card:
+ *   Diagram Batang  |  Trend
+ *   (labeled bars)  |  (line chart)
+ *   --------- optional extra detail rows ---------
  */
 @Composable
-fun PairedProporsiTrendSection(
-    proporsiTitle: String,
+fun PairedBarTrendSection(
+    barTitle: String,
     trendTitle: String = "Trend",
-    slices: List<PieSlice>,
-    centerValue: String,
-    centerLabel: String,
+    items: List<BarChartItem>,
     trendPoints: List<TrendPoint>,
     trendLineColor: Color,
     trendCaption: String? = null,
     subtitle: String? = null,
     extraContent: (@Composable () -> Unit)? = null
 ) {
-    val total = slices.sumOf { it.value.coerceAtLeast(0) }
     val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
 
     SectionCard(subtitle = subtitle) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Side-by-side headers: Proporsi X | Trend
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = proporsiTitle,
+                    text = barTitle,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1.1f)
                 )
-                VerticalDivider(
-                    modifier = Modifier.height(20.dp),
-                    color = dividerColor
-                )
+                VerticalDivider(modifier = Modifier.height(20.dp), color = dividerColor)
                 Text(
                     text = trendTitle,
                     style = MaterialTheme.typography.titleSmall,
@@ -94,40 +85,30 @@ fun PairedProporsiTrendSection(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(0.9f)
                 )
             }
 
-            // Side-by-side charts: Pie Chart | Trend Chart
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(148.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .height(166.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 6.dp),
-                    contentAlignment = Alignment.Center
+                        .weight(1.1f)
+                        .padding(end = 8.dp),
+                    contentAlignment = Alignment.BottomCenter
                 ) {
-                    CompactDonutPieChart(
-                        slices = slices,
-                        centerValue = centerValue,
-                        centerLabel = centerLabel,
-                        diameter = 122.dp,
-                        strokeWidthDp = 20.dp
-                    )
+                    VerticalLabeledBarChart(items = items)
                 }
 
-                VerticalDivider(
-                    modifier = Modifier.height(132.dp),
-                    color = dividerColor
-                )
+                VerticalDivider(modifier = Modifier.height(150.dp), color = dividerColor)
 
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(0.9f)
                         .padding(start = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -139,45 +120,6 @@ fun PairedProporsiTrendSection(
                 }
             }
 
-            HorizontalDivider(color = dividerColor)
-
-            // Crisp shared legend below both charts (never truncated)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                slices.forEach { slice ->
-                    val pct = if (total == 0) null else (slice.value.toDouble() / total) * 100.0
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(11.dp)
-                                    .clip(CircleShape)
-                                    .background(slice.color)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = slice.label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = slice.detailText
-                                ?: "${slice.value} (${ComplianceCalculator.formatPercent(pct)})",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-
             if (extraContent != null) {
                 HorizontalDivider(color = dividerColor)
                 extraContent()
@@ -186,82 +128,80 @@ fun PairedProporsiTrendSection(
     }
 }
 
+/**
+ * Vertical Bar Chart (Diagram Batang) with variable name directly beneath each bar
+ * and numeric value directly above each bar.
+ */
 @Composable
-fun CompactDonutPieChart(
-    slices: List<PieSlice>,
-    centerValue: String,
-    centerLabel: String,
-    diameter: Dp = 122.dp,
-    strokeWidthDp: Dp = 20.dp
+fun VerticalLabeledBarChart(
+    items: List<BarChartItem>,
+    modifier: Modifier = Modifier
 ) {
-    val total = slices.sumOf { it.value.coerceAtLeast(0) }
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val desc = buildString {
-        append("$centerLabel $centerValue. ")
-        slices.forEach { s ->
-            val pct = if (total == 0) 0.0 else (s.value.toDouble() / total) * 100.0
-            append("${s.label}: ${s.value} (${ComplianceCalculator.formatPercent(pct)}). ")
-        }
-    }
+    val computedMax = items.maxOfOrNull { maxOf(it.maxValue ?: 0, it.value) }?.coerceAtLeast(1) ?: 1
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    val desc = items.joinToString("; ") { "${it.shortLabel}: ${it.valueLabel ?: it.value}" }
 
-    Box(
-        modifier = Modifier
-            .size(diameter)
-            .semantics(mergeDescendants = true) { contentDescription = desc },
-        contentAlignment = Alignment.Center
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = "Diagram batang: $desc" },
+        verticalArrangement = Arrangement.Bottom
     ) {
-        Canvas(modifier = Modifier.size(diameter)) {
-            val stroke = strokeWidthDp.toPx()
-            val d = size.minDimension - stroke
-            val topLeft = Offset(stroke / 2f, stroke / 2f)
-            val arcSize = Size(d, d)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(146.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            items.forEach { item ->
+                val denom = (item.maxValue ?: computedMax).coerceAtLeast(1)
+                val fraction = (item.value.toFloat() / denom.toFloat()).coerceIn(0f, 1f)
+                val barHeightDp = (92f * fraction).dp
 
-            if (total <= 0) {
-                drawArc(
-                    color = trackColor,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = stroke)
-                )
-            } else {
-                var startAngle = -90f
-                val nonZero = slices.filter { it.value > 0 }
-                nonZero.forEachIndexed { idx, slice ->
-                    val rawSweep = (slice.value.toFloat() / total.toFloat()) * 360f
-                    val gap = if (nonZero.size > 1) 2.5f else 0f
-                    val sweep = (rawSweep - gap).coerceAtLeast(0.8f)
-                    drawArc(
-                        color = slice.color,
-                        startAngle = startAngle,
-                        sweepAngle = if (idx == nonZero.lastIndex) {
-                            (270f - startAngle - gap).coerceAtLeast(sweep)
-                        } else sweep,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Text(
+                        text = item.valueLabel ?: item.value.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = item.color,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center
                     )
-                    startAngle += rawSweep
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.76f)
+                            .height(92.dp)
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                            .background(trackColor),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        if (item.value > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(barHeightDp.coerceAtLeast(6.dp))
+                                    .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                    .background(item.color)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = item.shortLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
-        }
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = centerValue,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = centerLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
         }
     }
 }
@@ -277,6 +217,9 @@ fun CompactTrendLineChart(
 
     if (points.isEmpty()) {
         Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -303,13 +246,13 @@ fun CompactTrendLineChart(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(104.dp),
+                .height(106.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
                 modifier = Modifier
-                    .width(28.dp)
-                    .height(92.dp),
+                    .width(26.dp)
+                    .height(94.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.End
             ) {
@@ -321,7 +264,7 @@ fun CompactTrendLineChart(
             Canvas(
                 modifier = Modifier
                     .weight(1f)
-                    .height(92.dp)
+                    .height(94.dp)
             ) {
                 val padV = 6.dp.toPx()
                 val padH = 6.dp.toPx()
@@ -377,11 +320,10 @@ fun CompactTrendLineChart(
             }
         }
 
-        // X-axis label range
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 32.dp),
+                .padding(start = 30.dp),
             horizontalArrangement = if (points.size == 1) Arrangement.Center else Arrangement.SpaceBetween
         ) {
             Text(

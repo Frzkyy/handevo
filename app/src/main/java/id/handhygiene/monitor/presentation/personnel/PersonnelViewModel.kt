@@ -33,6 +33,7 @@ data class PersonnelUiState(
     val editorProfession: Profession = Profession.NURSE,
     val editorProfessionDetail: String = "",
     val editorNameError: String? = null,
+    val editorProfessionDetailError: String? = null,
     val isSaving: Boolean = false,
     val deactivateTarget: PersonnelIdentity? = null
 )
@@ -89,7 +90,8 @@ class PersonnelViewModel(
                 editorName = "",
                 editorProfession = it.professionFilter ?: Profession.NURSE,
                 editorProfessionDetail = "",
-                editorNameError = null
+                editorNameError = null,
+                editorProfessionDetailError = null
             )
         }
     }
@@ -100,15 +102,23 @@ class PersonnelViewModel(
                 isEditorOpen = true,
                 editorTarget = identity,
                 editorName = identity.displayName,
-                editorProfession = identity.profession,
+                editorProfession = if (identity.profession == Profession.STUDENT) Profession.OTHER else identity.profession,
                 editorProfessionDetail = identity.professionDetail.orEmpty(),
-                editorNameError = null
+                editorNameError = null,
+                editorProfessionDetailError = null
             )
         }
     }
 
     fun onDismissEditor() {
-        _uiState.update { it.copy(isEditorOpen = false, editorTarget = null, editorNameError = null) }
+        _uiState.update {
+            it.copy(
+                isEditorOpen = false,
+                editorTarget = null,
+                editorNameError = null,
+                editorProfessionDetailError = null
+            )
+        }
     }
 
     fun onEditorNameChanged(value: String) {
@@ -119,22 +129,36 @@ class PersonnelViewModel(
         _uiState.update {
             it.copy(
                 editorProfession = profession,
-                editorProfessionDetail = if (profession == Profession.OTHER) it.editorProfessionDetail else ""
+                editorProfessionDetail = if (profession == Profession.OTHER) it.editorProfessionDetail else "",
+                editorProfessionDetailError = null
             )
         }
     }
 
     fun onEditorProfessionDetailChanged(value: String) {
-        _uiState.update { it.copy(editorProfessionDetail = value) }
+        _uiState.update { it.copy(editorProfessionDetail = value, editorProfessionDetailError = null) }
     }
 
     fun onSaveEditor() {
         val state = _uiState.value
         if (state.isSaving) return
 
-        val validation = PersonnelValidator.validateDisplayName(state.editorName)
+        val validation = PersonnelValidator.validate(
+            state.editorName,
+            state.editorProfession,
+            state.editorProfessionDetail
+        )
         if (validation is ValidationResult.Invalid) {
-            _uiState.update { it.copy(editorNameError = "Nama tidak boleh kosong.") }
+            _uiState.update {
+                it.copy(
+                    editorNameError = if (id.handhygiene.monitor.domain.validation.ValidationError.BlankPersonnelName in validation.errors) {
+                        "Nama tidak boleh kosong."
+                    } else null,
+                    editorProfessionDetailError = if (id.handhygiene.monitor.domain.validation.ValidationError.ProfessionDetailRequired in validation.errors) {
+                        "Isi jenis profesi lainnya (mis. Apoteker, CS, Labor)."
+                    } else null
+                )
+            }
             return
         }
 

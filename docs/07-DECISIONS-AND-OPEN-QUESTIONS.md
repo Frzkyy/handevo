@@ -91,3 +91,16 @@ The following remain open for hospital/PPI validation before clinical production
   - Approved by: Repository owner (Said Fairuz Zacky).
   - Database migration impact: None (remains Room schema v2).
   - Test impact: 29/29 unit tests passing.
+
+- Date: 2026-12-24
+  - Decision: Clinical rule & UI revision `v2.1.0` (`versionCode: 7`):
+    - **Dashboard (Beranda):** Removed Handrub/Soap & Gloves chart sections; replaced all Pie/Donut charts with **vertical labeled Bar Charts** side-by-side with **Trend Line Charts**.
+    - **Professions:** Removed `Mahasiswa` (`STUDENT`) from active UI selectors (kept enum value solely for safe decoding of legacy records). Made `professionDetail` **mandatory** whenever `Profesi Lainnya` (`OTHER`) is selected (e.g., `Apoteker`, `CS`, `Labor`), with case-insensitive detailed breakdown in both **Laporan** screen and **Excel Sheet 1 (`Ringkasan`)**.
+    - **Monitoring Form (Step 3 revised):** Replaced multi-checkbox + global method/gloves with per-moment selection:
+      - M1, M2, M4, M5: `Handwash` / `Handrub` / `Tidak`.
+      - M3 (`Setelah risiko cairan tubuh`): `Handwash` / `Handrub` / `Tidak` **AND mandatory** `Sarung tangan` / `Tidak`.
+      - Compliance rule: moment is **Patuh** when method is `Handwash` or `Handrub` (not `Tidak`) AND (for M3) gloves = `YES`. Overall session is **Patuh** only when all 5/5 moments are compliant.
+    - **Reports UI:** Added the same **Bar Chart + Trend Chart** cards (Total & 5 Momen WHO) and **Profesi Lainnya** sub-profession breakdown directly inside the **Laporan** tab.
+  - Approved by: Repository owner (Said Fairuz Zacky).
+  - Database migration impact: None (remains Room schema v2; existing columns store per-moment method, gloves, and `profession_detail`).
+  - Test impact: Updated `ComplianceAndDatesTest`, `ObservationValidatorTest`, and `XlsxWorkbookWriterTest` to verify M3 mandatory glove compliance, `Profesi Lainnya` mandatory detail & breakdown, and removed `Mahasiswa` from active reports.

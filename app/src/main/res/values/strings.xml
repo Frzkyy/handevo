@@ -44,10 +44,10 @@
     <!-- Professions -->
     <string name="profession_doctor">Dokter</string>
     <string name="profession_nurse">Perawat</string>
-    <string name="profession_student">Mahasiswa</string>
     <string name="profession_other">Profesi Lainnya</string>
-    <string name="profession_detail_label">Keterangan profesi (opsional)</string>
-    <string name="profession_detail_hint">Misalnya: Bidan, Apoteker, Fisioterapis</string>
+    <string name="profession_detail_label">Jenis profesi lainnya (wajib)</string>
+    <string name="profession_detail_hint">Misalnya: Apoteker, CS, Labor</string>
+    <string name="profession_detail_error">Isi jenis profesi lainnya (mis. Apoteker, CS, Labor).</string>
 
     <!-- WHO Five Moments -->
     <string name="moment_1_title">Sebelum kontak pasien</string>
@@ -62,13 +62,14 @@
     <string name="moment_5_desc">Setelah menyentuh area sekitar pasien.</string>
 
     <!-- Methods & Compliance -->
-    <string name="method_handrub">Handrub (alkohol)</string>
-    <string name="method_soap_water">Sabun dan air</string>
-    <string name="method_not_applicable">Tidak ada</string>
+    <string name="method_handwash">Handwash</string>
+    <string name="method_handrub">Handrub</string>
+    <string name="method_soap_water">Handwash</string>
+    <string name="method_not_applicable">Tidak</string>
     <string name="status_compliant">Patuh</string>
     <string name="status_non_compliant">Tidak Patuh</string>
-    <string name="gloves_yes">Ya, memakai sarung tangan</string>
-    <string name="gloves_no">Tidak memakai sarung tangan</string>
+    <string name="gloves_yes">Sarung tangan</string>
+    <string name="gloves_no">Tidak</string>
     <string name="gloves_na">Tidak berlaku</string>
 
     <!-- Period Filters -->
@@ -129,8 +130,12 @@
     <string name="monitoring_selected_person">Terhubung ke: %1$s</string>
     <string name="monitoring_new_person_badge">Akan dicatat sebagai orang baru: %1$s</string>
     <string name="monitoring_unconfirmed_name_hint">Pilih salah satu saran, pilih \"Catat sebagai orang baru\", atau tekan \"Lewati nama\".</string>
-    <string name="monitoring_step_moment">3. Momen Kebersihan Tangan (WHO)</string>
-    <string name="monitoring_moment_multi_hint">Centang semua momen yang dipatuhi tenaga kesehatan. Bisa pilih semua.</string>
+    <string name="monitoring_step_moment">3. Kebersihan Tangan (5 Momen WHO)</string>
+    <string name="monitoring_moment_multi_hint">Pilih Handwash, Handrub, atau Tidak pada setiap momen. Khusus poin 3 wajib memilih status sarung tangan.</string>
+    <string name="monitoring_moment_m3_gloves_label">Sarung tangan (wajib untuk poin 3)</string>
+    <string name="monitoring_step_notes">4. Catatan (opsional)</string>
+    <string name="monitoring_error_moment_incomplete">Lengkapi pilihan Handwash / Handrub / Tidak pada semua 5 momen.</string>
+    <string name="monitoring_error_m3_gloves">Pilih status sarung tangan pada poin 3 (Setelah risiko cairan tubuh).</string>
     <string name="monitoring_select_all_moments">Pilih semua</string>
     <string name="monitoring_clear_all_moments">Hapus semua</string>
     <string name="monitoring_moments_checked_count">%1$d dari 5 momen dicentang</string>
@@ -148,7 +153,6 @@
     <string name="monitoring_step_gloves">5. Menggunakan sarung tangan?</string>
     <string name="monitoring_step_gloves_edit">6. Menggunakan sarung tangan?</string>
     <string name="monitoring_gloves_reminder">Sarung tangan tidak menggantikan kebersihan tangan.</string>
-    <string name="monitoring_step_notes">6. Catatan (opsional)</string>
     <string name="monitoring_step_notes_edit">7. Catatan (opsional)</string>
     <string name="monitoring_notes_label">Catatan observasi (tanpa nama/data pasien)</string>
     <string name="monitoring_save_button">Tinjau &amp; Simpan Observasi</string>
@@ -212,11 +216,11 @@
     <string name="reports_subtitle">Pilih periode laporan untuk melihat ringkasan dan menyimpan berkas Excel.</string>
     <string name="reports_preview_title">Pratinjau Isi Laporan</string>
     <string name="reports_sheets_title">Isi 5 lembar kerja:</string>
-    <string name="reports_sheet_1">1. Ringkasan (KPI, per Momen, Profesi, Metode, Sarung Tangan)</string>
-    <string name="reports_sheet_2">2. Detail Observasi (1 baris per peluang observasi)</string>
+    <string name="reports_sheet_1">1. Ringkasan (KPI, 5 Momen, Profesi &amp; rincian Profesi Lainnya)</string>
+    <string name="reports_sheet_2">2. Detail Observasi (1 baris per momen evaluasi)</string>
     <string name="reports_sheet_3">3. Rekap Tenaga Kesehatan (termasuk observasi tanpa nama)</string>
     <string name="reports_sheet_4">4. Rekap Five Moments</string>
-    <string name="reports_sheet_5">5. Metode dan Sarung Tangan (dengan penyebut yang jelas)</string>
+    <string name="reports_sheet_5">5. Metode dan Sarung Tangan (rincian teknis)</string>
     <string name="reports_save_button">Simpan File Excel (.xlsx)</string>
     <string name="reports_share_button">Bagikan File Excel</string>
     <string name="reports_exporting">Menyiapkan dan memvalidasi file Excel…</string>

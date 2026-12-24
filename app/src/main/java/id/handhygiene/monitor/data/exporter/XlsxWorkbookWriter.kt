@@ -163,10 +163,10 @@ object XlsxWorkbookWriter {
         val overall = data.report.overall
         sheet.addRow(
             listOf(
-                str("Total Peluang Observasi", STYLE_KPI_LABEL),
+                str("Total Tenkes (Evaluasi)", STYLE_KPI_LABEL),
                 num(overall.total.toDouble(), STYLE_KPI_VALUE_INT),
                 str("", STYLE_DEFAULT),
-                str("Tingkat Kepatuhan Keseluruhan", STYLE_KPI_LABEL),
+                str("Tingkat Kepatuhan (5/5)", STYLE_KPI_LABEL),
                 pctOrDash(overall.complianceRatePercent, STYLE_KPI_VALUE_PCT, STYLE_TEXT_CENTER)
             ),
             height = 24.0
@@ -236,6 +236,35 @@ object XlsxWorkbookWriter {
             )
         }
         sheet.addBlankRow()
+
+        // Detailed breakdown of Profesi Lainnya (Apoteker, CS, Labor, etc.)
+        if (data.report.otherProfessionDetails.isNotEmpty()) {
+            sheet.addRow(listOf(str("RINCIAN PROFESI LAINNYA", STYLE_SECTION)), height = 22.0, mergeToCol = 5)
+            sheet.addRow(
+                listOf(
+                    str("Jenis Profesi Lainnya", STYLE_TABLE_HEADER),
+                    str("Total Tenkes", STYLE_TABLE_HEADER),
+                    str("Patuh", STYLE_TABLE_HEADER),
+                    str("Tidak Patuh", STYLE_TABLE_HEADER),
+                    str("Kepatuhan (%)", STYLE_TABLE_HEADER)
+                ),
+                height = 22.0
+            )
+            data.report.otherProfessionDetails.forEachIndexed { idx, detail ->
+                val alt = idx % 2 == 1
+                sheet.addRow(
+                    listOf(
+                        str(detail.detailLabel, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                        num(detail.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                        num(detail.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                        num(detail.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                        pctOrDash(detail.breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
+                    ),
+                    height = 19.0
+                )
+            }
+            sheet.addBlankRow()
+        }
 
         // Method & Gloves
         val md = data.report.methodDistribution
@@ -313,10 +342,7 @@ object XlsxWorkbookWriter {
         sheet.addBlankRow()
         sheet.addRow(
             listOf(
-                str(
-                    "Catatan: Tidak ada data identitas pasien yang dikumpulkan dalam laporan ini. Rumus kepatuhan dan definisi WHO Five Moments perlu divalidasi oleh tim PPI rumah sakit.",
-                    STYLE_NOTE
-                )
+                str("Catatan: Tidak ada data identitas pasien yang dikumpulkan. Kepatuhan = tidak ada pilihan [Tidak] pada 5 Momen WHO dan poin 3 (Setelah risiko cairan tubuh) wajib memakai sarung tangan.", STYLE_NOTE)
             ),
             height = 26.0,
             mergeToCol = 5
@@ -364,12 +390,12 @@ object XlsxWorkbookWriter {
                 obs.profession.labelId
             }
             val methodText = when (obs.method) {
-                HandHygieneMethod.ALCOHOL_BASED_HANDRUB -> "Handrub (alkohol)"
-                HandHygieneMethod.SOAP_AND_WATER -> "Sabun dan air"
-                HandHygieneMethod.NOT_APPLICABLE -> "Tidak ada"
+                HandHygieneMethod.ALCOHOL_BASED_HANDRUB -> "Handrub"
+                HandHygieneMethod.SOAP_AND_WATER -> "Handwash"
+                HandHygieneMethod.NOT_APPLICABLE -> "Tidak"
             }
             val gloveText = when (obs.glovesUsed) {
-                GloveUsage.YES -> "Ya"
+                GloveUsage.YES -> "Sarung tangan"
                 GloveUsage.NO -> "Tidak"
                 GloveUsage.NOT_APPLICABLE -> "Tidak Berlaku"
             }
@@ -382,7 +408,7 @@ object XlsxWorkbookWriter {
                     str(name, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
                     str(profText, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
                     str("${obs.moment.number}. ${obs.moment.labelId}", if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
-                    str(if (obs.handHygienePerformed) "Ya" else "Tidak", if (obs.isCompliant) STYLE_COMPLIANT else STYLE_NON_COMPLIANT),
+                    str(if (obs.isCompliant) "Patuh" else "Tidak Patuh", if (obs.isCompliant) STYLE_COMPLIANT else STYLE_NON_COMPLIANT),
                     str(methodText, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
                     str(gloveText, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
                     str(obs.notes.orEmpty(), if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP)
@@ -426,11 +452,16 @@ object XlsxWorkbookWriter {
 
         data.report.byPersonnel.forEachIndexed { idx, row ->
             val alt = idx % 2 == 1
+            val profText = if (!row.professionDetail.isNullOrBlank()) {
+                "${row.profession.labelId} (${row.professionDetail})"
+            } else {
+                row.profession.labelId
+            }
             sheet.addRow(
                 listOf(
                     num((idx + 1).toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
                     str(row.displayName, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
-                    str(row.profession.labelId, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                    str(profText, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
                     num(row.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
                     num(row.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
                     num(row.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),

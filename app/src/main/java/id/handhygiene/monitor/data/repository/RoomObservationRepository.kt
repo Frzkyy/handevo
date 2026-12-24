@@ -151,7 +151,7 @@ class RoomObservationRepository(
                     moment = item.moment.code,
                     handHygienePerformed = item.handHygienePerformed,
                     method = item.method.code,
-                    glovesUsed = command.glovesUsed.code,
+                    glovesUsed = item.glovesUsed.code,
                     notes = notes,
                     createdAtEpochMs = nowMs,
                     updatedAtEpochMs = nowMs,

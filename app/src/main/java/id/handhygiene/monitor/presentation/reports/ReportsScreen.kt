@@ -49,7 +49,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.handhygiene.monitor.R
 import id.handhygiene.monitor.data.exporter.ReportExporter
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
+import id.handhygiene.monitor.presentation.dashboard.MomentsBarTrendCard
+import id.handhygiene.monitor.presentation.dashboard.rateColor
+import id.handhygiene.monitor.ui.components.BarChartItem
 import id.handhygiene.monitor.ui.components.CustomDateRangeDialog
+import id.handhygiene.monitor.ui.components.HorizontalBarMetricRow
+import id.handhygiene.monitor.ui.components.PairedBarTrendSection
 import id.handhygiene.monitor.ui.components.PeriodFilterRow
 import id.handhygiene.monitor.ui.components.SectionCard
 import id.handhygiene.monitor.ui.theme.CautionAmber
@@ -239,8 +244,8 @@ fun ReportsScreen(
                     val o = report.overall
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PreviewMetricRow("Periode", state.periodLabel)
-                        PreviewMetricRow("Total peluang", o.total.toString())
-                        PreviewMetricRow("Patuh", o.compliant.toString())
+                        PreviewMetricRow("Total tenkes", o.total.toString())
+                        PreviewMetricRow("Patuh (5/5)", o.compliant.toString())
                         PreviewMetricRow("Tidak patuh", o.nonCompliant.toString())
                         PreviewMetricRow("Tingkat kepatuhan", ComplianceCalculator.formatPercent(o.complianceRatePercent))
                         if (o.total == 0) {
@@ -250,6 +255,72 @@ fun ReportsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = CautionAmber
                             )
+                        }
+                    }
+                }
+            }
+
+            // Same Bar & Trend charts as Dashboard directly inside Reports
+            if (!state.isLoading && report != null && report.overall.total > 0) {
+                val o = report.overall
+                PairedBarTrendSection(
+                    barTitle = "Batang Kepatuhan Total",
+                    trendTitle = "Trend Total",
+                    subtitle = "Ringkasan laporan periode terpilih",
+                    items = listOf(
+                        BarChartItem(
+                            shortLabel = "Patuh",
+                            value = o.compliant,
+                            maxValue = o.total,
+                            color = CompliantGreen,
+                            valueLabel = "${o.compliant}/${o.total}"
+                        ),
+                        BarChartItem(
+                            shortLabel = "Tidak",
+                            value = o.nonCompliant,
+                            maxValue = o.total,
+                            color = NonCompliantRed,
+                            valueLabel = "${o.nonCompliant}/${o.total}"
+                        )
+                    ),
+                    trendPoints = report.trends,
+                    trendLineColor = rateColor(o.complianceRatePercent)
+                )
+
+                MomentsBarTrendCard(
+                    titlePrefix = "5 Momen WHO",
+                    report = report
+                )
+
+                SectionCard(
+                    title = "Rekap per Profesi & Rincian Profesi Lainnya",
+                    subtitle = "Profesi Lainnya dirinci berdasarkan jenis profesi yang diisi (mis. Apoteker, CS, Labor)."
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        report.byProfession.forEach { prof ->
+                            val b = prof.breakdown
+                            HorizontalBarMetricRow(
+                                label = prof.profession.labelId,
+                                countText = "${b.compliant}/${b.total} patuh",
+                                percent = b.complianceRatePercent,
+                                barColor = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (report.otherProfessionDetails.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Rincian Profesi Lainnya:",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            report.otherProfessionDetails.forEach { detail ->
+                                val b = detail.breakdown
+                                HorizontalBarMetricRow(
+                                    label = "• ${detail.detailLabel}",
+                                    countText = "${b.compliant}/${b.total} patuh",
+                                    percent = b.complianceRatePercent,
+                                    barColor = rateColor(b.complianceRatePercent)
+                                )
+                            }
                         }
                     }
                 }

@@ -3,6 +3,7 @@ package id.handhygiene.monitor.presentation.monitoring
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.identity.IdentityResolutionResult
 import id.handhygiene.monitor.domain.identity.MatchCandidate
 import id.handhygiene.monitor.domain.identity.MatchType
@@ -21,8 +22,9 @@ import id.handhygiene.monitor.domain.repository.SaveObservationCommand
 import id.handhygiene.monitor.domain.repository.SettingsRepository
 import id.handhygiene.monitor.domain.time.PeriodBoundaryCalculator
 import id.handhygiene.monitor.domain.time.TimeProvider
-import id.handhygiene.monitor.domain.validation.ObservationBatchDraft
+import id.handhygiene.monitor.domain.validation.MomentEvaluationInput
 import id.handhygiene.monitor.domain.validation.ObservationDraft
+import id.handhygiene.monitor.domain.validation.ObservationEvaluationDraft
 import id.handhygiene.monitor.domain.validation.ObservationValidator
 import id.handhygiene.monitor.domain.validation.ValidationError
 import id.handhygiene.monitor.domain.validation.ValidationResult
@@ -52,23 +54,20 @@ sealed interface NameSelectionState {
 
 data class RecapMomentEntry(
     val moment: WhoMoment,
-    val statusLabel: String,
+    val methodLabel: String,
+    val glovesLabel: String?,
     val isCompliant: Boolean,
-    val methodLabel: String
+    val reasonIfNonCompliant: String?
 )
 
 data class ObservationRecap(
     val professionLabel: String,
     val nameLabel: String,
     val isEditMode: Boolean,
-    val zeroMomentsWarning: Boolean,
+    val overallCompliant: Boolean,
+    val compliantMomentsCount: Int,
     val entries: List<RecapMomentEntry>,
-    val methodLabel: String,
-    val glovesLabel: String,
-    val notes: String,
-    val totalRecordsToWrite: Int,
-    val compliantCount: Int,
-    val nonCompliantCount: Int
+    val notes: String
 )
 
 data class MonitoringUiState(
@@ -82,11 +81,10 @@ data class MonitoringUiState(
     val nameSelection: NameSelectionState = NameSelectionState.Idle,
     val matchResult: IdentityResolutionResult = IdentityResolutionResult.BlankInput,
     val rejectedCandidateIds: Set<UUID> = emptySet(),
-    // Single-moment selection used only when editing one persisted observation record.
+    // Per-moment state for New Observation mode (M1..M5)
+    val momentInputs: Map<WhoMoment, MomentEvaluationInput> = WhoMoment.entries.associateWith { MomentEvaluationInput() },
+    // Single-record state for Edit mode
     val moment: WhoMoment? = null,
-    // Multi-moment checklist used for new observations.
-    val checkedMoments: Set<WhoMoment> = emptySet(),
-    val evaluateAllFiveMoments: Boolean = true,
     val performed: Boolean? = null,
     val method: HandHygieneMethod? = null,
     val glovesUsed: GloveUsage? = null,
@@ -136,8 +134,7 @@ class MonitoringViewModel(
                     val today = timeProvider.today(currentZone)
                     val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.TODAY, today, currentZone)
                     observationRepository.observeInRange(range).map { rows ->
-                        id.handhygiene.monitor.domain.calculator.ComplianceCalculator
-                            .groupIntoSessions(rows).size
+                        ComplianceCalculator.groupIntoSessions(rows).size
                     }
                 }
                 .collect { count ->
@@ -171,10 +168,7 @@ class MonitoringViewModel(
                 .onSuccess { row ->
                     if (row == null) {
                         _uiState.update {
-                            it.copy(
-                                isLoadingEdit = false,
-                                errorMessage = "Observasi tidak ditemukan."
-                            )
+                            it.copy(isLoadingEdit = false, errorMessage = "Observasi tidak ditemukan.")
                         }
                         return@onSuccess
                     }
@@ -200,7 +194,6 @@ class MonitoringViewModel(
                             nameInput = existingPerson?.displayName ?: obs.observedNameInput.orEmpty(),
                             nameSelection = selection,
                             moment = obs.moment,
-                            checkedMoments = setOf(obs.moment),
                             performed = obs.handHygienePerformed,
                             method = obs.method,
                             glovesUsed = obs.glovesUsed,
@@ -209,9 +202,7 @@ class MonitoringViewModel(
                     }
                 }
                 .onFailure { err ->
-                    _uiState.update {
-                        it.copy(isLoadingEdit = false, errorMessage = err.message)
-                    }
+                    _uiState.update { it.copy(isLoadingEdit = false, errorMessage = err.message) }
                 }
         }
     }
@@ -228,7 +219,9 @@ class MonitoringViewModel(
                 } else state.nameSelection,
                 rejectedCandidateIds = if (changed) emptySet() else state.rejectedCandidateIds,
                 matchResult = if (changed) IdentityResolutionResult.BlankInput else state.matchResult,
-                validationErrors = state.validationErrors.filterNot { it is ValidationError.ProfessionRequired },
+                validationErrors = state.validationErrors.filterNot {
+                    it is ValidationError.ProfessionRequired || it is ValidationError.ProfessionDetailRequired
+                },
                 lastSavedSummary = null,
                 errorMessage = null
             )
@@ -242,7 +235,12 @@ class MonitoringViewModel(
 
     fun onProfessionDetailChanged(value: String) {
         val trimmed = value.take(ObservationValidator.MAX_PROFESSION_DETAIL_LENGTH)
-        _uiState.update { it.copy(professionDetail = trimmed) }
+        _uiState.update { state ->
+            state.copy(
+                professionDetail = trimmed,
+                validationErrors = state.validationErrors.filterNot { it is ValidationError.ProfessionDetailRequired }
+            )
+        }
     }
 
     fun onNameInputChanged(value: String) {
@@ -268,7 +266,7 @@ class MonitoringViewModel(
     private fun triggerMatch(input: String, profession: Profession) {
         matchJob?.cancel()
         matchJob = viewModelScope.launch {
-            delay(80) // Responsive Google-style live dropdown
+            delay(80)
             val result = runCatching { nameMatcher.findCandidates(input, profession) }
                 .getOrDefault(IdentityResolutionResult.NoMatch)
             _uiState.update { it.copy(matchResult = result) }
@@ -294,7 +292,6 @@ class MonitoringViewModel(
 
     fun onConfirmExistingCandidate(candidate: MatchCandidate) {
         val raw = _uiState.value.nameInput.trim()
-        // Never pollute confirmed aliases with a partial autocomplete prefix like "dr n".
         val aliasToConfirm = raw.takeIf {
             it.isNotEmpty() && candidate.matchType != MatchType.PREFIX_AUTOCOMPLETE
         }
@@ -302,12 +299,19 @@ class MonitoringViewModel(
         _uiState.update { state ->
             state.copy(
                 nameInput = candidate.identity.displayName,
+                professionDetail = if (candidate.identity.profession == Profession.OTHER &&
+                    !candidate.identity.professionDetail.isNullOrBlank()
+                ) {
+                    candidate.identity.professionDetail
+                } else state.professionDetail,
                 nameSelection = NameSelectionState.SelectedExisting(
                     identity = candidate.identity,
                     rawAliasToConfirm = aliasToConfirm
                 ),
                 matchResult = IdentityResolutionResult.BlankInput,
-                validationErrors = state.validationErrors.filterNot { it is ValidationError.NameConfirmationRequired }
+                validationErrors = state.validationErrors.filterNot {
+                    it is ValidationError.NameConfirmationRequired || it is ValidationError.ProfessionDetailRequired
+                }
             )
         }
     }
@@ -374,78 +378,49 @@ class MonitoringViewModel(
                 isPersonnelPickerOpen = false,
                 personnelPickerQuery = "",
                 validationErrors = state.validationErrors.filterNot {
-                    it is ValidationError.ProfessionRequired || it is ValidationError.NameConfirmationRequired
+                    it is ValidationError.ProfessionRequired ||
+                        it is ValidationError.ProfessionDetailRequired ||
+                        it is ValidationError.NameConfirmationRequired
                 }
             )
         }
     }
 
-    // Single-moment selector for Edit mode
+    // Per-moment handlers for New Observation mode (Step 3)
+    fun onMomentMethodSelected(moment: WhoMoment, method: HandHygieneMethod) {
+        _uiState.update { state ->
+            val current = state.momentInputs[moment] ?: MomentEvaluationInput()
+            val updatedMap = state.momentInputs + (moment to current.copy(method = method))
+            state.copy(
+                momentInputs = updatedMap,
+                validationErrors = state.validationErrors.filterNot {
+                    it is ValidationError.MomentSelectionIncomplete && it.moment == moment
+                },
+                lastSavedSummary = null
+            )
+        }
+    }
+
+    fun onMoment3GlovesSelected(glovesUsage: GloveUsage) {
+        _uiState.update { state ->
+            val moment = WhoMoment.AFTER_BODY_FLUID_EXPOSURE_RISK
+            val current = state.momentInputs[moment] ?: MomentEvaluationInput()
+            val updatedMap = state.momentInputs + (moment to current.copy(glovesUsed = glovesUsage))
+            state.copy(
+                momentInputs = updatedMap,
+                validationErrors = state.validationErrors.filterNot { it is ValidationError.Moment3GlovesRequired },
+                lastSavedSummary = null
+            )
+        }
+    }
+
+    // Single-record handlers for Edit mode
     fun onMomentSelected(moment: WhoMoment) {
         _uiState.update { state ->
             state.copy(
                 moment = moment,
                 validationErrors = state.validationErrors.filterNot { it is ValidationError.MomentRequired },
                 lastSavedSummary = null
-            )
-        }
-    }
-
-    // Multi-moment checklist toggles for New Observation mode
-    fun onToggleMoment(moment: WhoMoment) {
-        _uiState.update { state ->
-            val updated = if (moment in state.checkedMoments) {
-                state.checkedMoments - moment
-            } else {
-                state.checkedMoments + moment
-            }
-            val nextMethod = when {
-                updated.isNotEmpty() && state.method == HandHygieneMethod.NOT_APPLICABLE -> null
-                updated.isEmpty() -> HandHygieneMethod.NOT_APPLICABLE
-                else -> state.method
-            }
-            state.copy(
-                checkedMoments = updated,
-                method = nextMethod,
-                validationErrors = state.validationErrors.filterNot {
-                    it is ValidationError.MomentRequired ||
-                        it is ValidationError.MethodRequired ||
-                        it is ValidationError.MethodMustBeNotApplicable
-                },
-                lastSavedSummary = null
-            )
-        }
-    }
-
-    fun onSelectAllMoments() {
-        _uiState.update { state ->
-            state.copy(
-                checkedMoments = WhoMoment.entries.toSet(),
-                method = if (state.method == HandHygieneMethod.NOT_APPLICABLE) null else state.method,
-                validationErrors = state.validationErrors.filterNot {
-                    it is ValidationError.MomentRequired || it is ValidationError.MethodMustBeNotApplicable
-                },
-                lastSavedSummary = null
-            )
-        }
-    }
-
-    fun onClearAllMoments() {
-        _uiState.update { state ->
-            state.copy(
-                checkedMoments = emptySet(),
-                method = HandHygieneMethod.NOT_APPLICABLE,
-                validationErrors = state.validationErrors.filterNot { it is ValidationError.MethodRequired },
-                lastSavedSummary = null
-            )
-        }
-    }
-
-    fun onEvaluateAllFiveMomentsChanged(enabled: Boolean) {
-        _uiState.update { state ->
-            state.copy(
-                evaluateAllFiveMoments = enabled,
-                validationErrors = state.validationErrors.filterNot { it is ValidationError.MomentRequired }
             )
         }
     }
@@ -486,7 +461,9 @@ class MonitoringViewModel(
         _uiState.update { state ->
             state.copy(
                 glovesUsed = glovesUsage,
-                validationErrors = state.validationErrors.filterNot { it is ValidationError.GlovesRequired },
+                validationErrors = state.validationErrors.filterNot {
+                    it is ValidationError.GlovesRequired || it is ValidationError.Moment3GlovesRequired
+                },
                 lastSavedSummary = null
             )
         }
@@ -502,10 +479,6 @@ class MonitoringViewModel(
         }
     }
 
-    /**
-     * Step 1 of Save: validate all rules, then present the Recapitulation confirmation dialog
-     * so the observer can verify every single checked item before committing to SQLite.
-     */
     fun onRequestSaveRecap() {
         val state = _uiState.value
         if (state.isSaving) return
@@ -533,18 +506,13 @@ class MonitoringViewModel(
                 )
             )
         } else {
-            ObservationValidator.validateBatch(
-                ObservationBatchDraft(
+            ObservationValidator.validateEvaluation(
+                ObservationEvaluationDraft(
                     profession = state.profession,
                     professionDetail = state.professionDetail,
                     nameInput = state.nameInput,
                     nameConfirmedOrSkipped = nameConfirmedOrSkipped,
-                    checkedMoments = state.checkedMoments,
-                    evaluateAllFiveMoments = state.evaluateAllFiveMoments,
-                    method = if (state.checkedMoments.isEmpty() && state.method == null) {
-                        HandHygieneMethod.NOT_APPLICABLE
-                    } else state.method,
-                    glovesUsed = state.glovesUsed,
+                    moments = state.momentInputs,
                     notes = state.notes
                 )
             )
@@ -558,7 +526,6 @@ class MonitoringViewModel(
         }
 
         val prof = state.profession ?: return
-        val gloves = state.glovesUsed ?: return
         val profLabel = if (prof == Profession.OTHER && state.professionDetail.isNotBlank()) {
             "${prof.labelId} (${state.professionDetail.trim()})"
         } else prof.labelId
@@ -572,60 +539,61 @@ class MonitoringViewModel(
             val m = state.moment ?: return
             val performed = state.performed ?: return
             val method = if (performed) state.method ?: return else HandHygieneMethod.NOT_APPLICABLE
+            val gloves = if (m.requiresGloves) state.glovesUsed ?: GloveUsage.NO else GloveUsage.NOT_APPLICABLE
+            val compliant = performed && (!m.requiresGloves || gloves == GloveUsage.YES)
+            val reason = when {
+                !performed -> "Metode: Tidak"
+                m.requiresGloves && gloves != GloveUsage.YES -> "Tidak memakai sarung tangan"
+                else -> null
+            }
             ObservationRecap(
                 professionLabel = profLabel,
                 nameLabel = nameLabel,
                 isEditMode = true,
-                zeroMomentsWarning = false,
+                overallCompliant = compliant,
+                compliantMomentsCount = if (compliant) 1 else 0,
                 entries = listOf(
                     RecapMomentEntry(
                         moment = m,
-                        statusLabel = if (performed) "Patuh" else "Tidak Patuh",
-                        isCompliant = performed,
-                        methodLabel = method.labelId
+                        methodLabel = method.labelId,
+                        glovesLabel = if (m.requiresGloves) gloves.labelId else null,
+                        isCompliant = compliant,
+                        reasonIfNonCompliant = reason
                     )
                 ),
-                methodLabel = method.labelId,
-                glovesLabel = gloves.labelId,
-                notes = state.notes.trim(),
-                totalRecordsToWrite = 1,
-                compliantCount = if (performed) 1 else 0,
-                nonCompliantCount = if (performed) 0 else 1
+                notes = state.notes.trim()
             )
         } else {
-            val checked = state.checkedMoments
-            val methodForChecked = if (checked.isNotEmpty()) {
-                state.method ?: return
-            } else {
-                HandHygieneMethod.NOT_APPLICABLE
-            }
-            val momentsToWrite = if (state.evaluateAllFiveMoments) {
-                WhoMoment.entries
-            } else {
-                WhoMoment.entries.filter { it in checked }
-            }
-            val overallCompliant = checked.size == WhoMoment.entries.size
-            val entries = momentsToWrite.map { m ->
-                val isChecked = m in checked
+            val entries = WhoMoment.entries.map { m ->
+                val input = state.momentInputs[m] ?: MomentEvaluationInput()
+                val chosenMethod = input.method ?: HandHygieneMethod.NOT_APPLICABLE
+                val chosenGloves = if (m.requiresGloves) input.glovesUsed else null
+                val methodOk = chosenMethod != HandHygieneMethod.NOT_APPLICABLE
+                val glovesOk = !m.requiresGloves || chosenGloves == GloveUsage.YES
+                val ok = methodOk && glovesOk
+                val reason = when {
+                    !methodOk && !glovesOk -> "Tidak cuci tangan & tanpa sarung tangan"
+                    !methodOk -> "Memilih Tidak"
+                    !glovesOk -> "Tanpa sarung tangan"
+                    else -> null
+                }
                 RecapMomentEntry(
                     moment = m,
-                    statusLabel = if (isChecked) "Dilakukan" else "Tidak Dilakukan",
-                    isCompliant = isChecked,
-                    methodLabel = if (isChecked) methodForChecked.labelId else HandHygieneMethod.NOT_APPLICABLE.labelId
+                    methodLabel = chosenMethod.labelId,
+                    glovesLabel = chosenGloves?.labelId,
+                    isCompliant = ok,
+                    reasonIfNonCompliant = reason
                 )
             }
+            val compliantCount = entries.count { it.isCompliant }
             ObservationRecap(
                 professionLabel = profLabel,
                 nameLabel = nameLabel,
                 isEditMode = false,
-                zeroMomentsWarning = checked.isEmpty() && state.evaluateAllFiveMoments,
+                overallCompliant = compliantCount == WhoMoment.entries.size,
+                compliantMomentsCount = compliantCount,
                 entries = entries,
-                methodLabel = if (checked.isEmpty()) HandHygieneMethod.NOT_APPLICABLE.labelId else methodForChecked.labelId,
-                glovesLabel = gloves.labelId,
-                notes = state.notes.trim(),
-                totalRecordsToWrite = 1,
-                compliantCount = if (overallCompliant) 1 else 0,
-                nonCompliantCount = if (overallCompliant) 0 else 1
+                notes = state.notes.trim()
             )
         }
 
@@ -643,15 +611,10 @@ class MonitoringViewModel(
         _uiState.update { it.copy(showRecapDialog = false) }
     }
 
-    /**
-     * Step 2 of Save: executes atomic Room transaction only after explicit user confirmation.
-     */
     fun onConfirmSave(onEditFinished: () -> Unit = {}) {
         val state = _uiState.value
         if (state.isSaving) return
-
         val profession = state.profession ?: return
-        val gloves = state.glovesUsed ?: return
 
         val (personnelId, createNewName, aliasToConfirm, observedNameInput) = when (val sel = state.nameSelection) {
             is NameSelectionState.SelectedExisting ->
@@ -669,6 +632,7 @@ class MonitoringViewModel(
                 val moment = state.moment ?: return@launch
                 val performed = state.performed ?: return@launch
                 val method = if (performed) state.method ?: return@launch else HandHygieneMethod.NOT_APPLICABLE
+                val gloves = if (moment.requiresGloves) state.glovesUsed ?: GloveUsage.NO else GloveUsage.NOT_APPLICABLE
                 val command = SaveObservationCommand(
                     existingId = state.editingObservationId,
                     personnelId = personnelId,
@@ -697,25 +661,23 @@ class MonitoringViewModel(
                         }
                     }
             } else {
-                val checked = state.checkedMoments
-                val methodForChecked = if (checked.isNotEmpty()) {
-                    state.method ?: return@launch
-                } else {
-                    HandHygieneMethod.NOT_APPLICABLE
-                }
-                val momentsToWrite = if (state.evaluateAllFiveMoments) {
-                    WhoMoment.entries
-                } else {
-                    WhoMoment.entries.filter { it in checked }
-                }
-                val items = momentsToWrite.map { m ->
-                    val isChecked = m in checked
+                val items = WhoMoment.entries.map { m ->
+                    val input = state.momentInputs[m] ?: MomentEvaluationInput()
+                    val method = input.method ?: return@launch
+                    val performed = method != HandHygieneMethod.NOT_APPLICABLE
+                    val gloves = if (m.requiresGloves) {
+                        input.glovesUsed ?: return@launch
+                    } else {
+                        GloveUsage.NOT_APPLICABLE
+                    }
                     SaveObservationBatchItem(
                         moment = m,
-                        handHygienePerformed = isChecked,
-                        method = if (isChecked) methodForChecked else HandHygieneMethod.NOT_APPLICABLE
+                        handHygienePerformed = performed,
+                        method = method,
+                        glovesUsed = gloves
                     )
                 }
+
                 val batchCommand = SaveObservationBatchCommand(
                     personnelId = personnelId,
                     createNewPersonnelName = createNewName,
@@ -725,20 +687,23 @@ class MonitoringViewModel(
                     observedNameInput = observedNameInput,
                     observedAt = timeProvider.now(),
                     items = items,
-                    glovesUsed = gloves,
+                    glovesUsed = GloveUsage.NOT_APPLICABLE,
                     notes = state.notes
                 )
 
                 runCatching { observationRepository.saveObservationsBatch(batchCommand) }
                     .onSuccess { saved ->
-                        val checkedCount = saved.count { it.isCompliant }
-                        val isAllFive = checkedCount == WhoMoment.entries.size
-                        val statusText = if (isAllFive) "PATUH (5/5)" else "TIDAK PATUH ($checkedCount/${saved.size} momen — wajib 5/5)"
-                        val summary = "1 evaluasi tersimpan: $statusText."
+                        val okCount = saved.count { it.isCompliant }
+                        val allFive = okCount == WhoMoment.entries.size
+                        val statusText = if (allFive) {
+                            "PATUH (5/5)"
+                        } else {
+                            "TIDAK PATUH ($okCount/5 momen patuh)"
+                        }
                         _uiState.update { prev ->
                             MonitoringUiState(
                                 todayObservationCount = prev.todayObservationCount,
-                                lastSavedSummary = summary,
+                                lastSavedSummary = "1 evaluasi tersimpan: $statusText.",
                                 activeZoneId = prev.activeZoneId,
                                 availablePersonnel = prev.availablePersonnel
                             )

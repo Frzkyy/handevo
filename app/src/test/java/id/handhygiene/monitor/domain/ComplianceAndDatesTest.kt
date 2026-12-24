@@ -24,18 +24,21 @@ class ComplianceAndDatesTest {
 
     private fun obs(
         profession: Profession = Profession.NURSE,
+        professionDetail: String? = null,
         moment: WhoMoment = WhoMoment.BEFORE_PATIENT_CONTACT,
         performed: Boolean = true,
         method: HandHygieneMethod = if (performed) HandHygieneMethod.ALCOHOL_BASED_HANDRUB else HandHygieneMethod.NOT_APPLICABLE,
-        gloves: GloveUsage = GloveUsage.NO,
+        gloves: GloveUsage = if (moment.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE,
         personnelId: UUID? = null,
         displayName: String? = null,
-        observedAt: Instant = Instant.parse("2026-12-21T03:00:00Z")
+        observedAt: Instant = Instant.parse("2026-12-21T03:00:00Z"),
+        batchId: UUID? = null
     ): ObservationWithPersonnel = ObservationWithPersonnel(
         observation = Observation(
             id = UUID.randomUUID(),
             personnelId = personnelId,
             profession = profession,
+            professionDetail = professionDetail,
             observedNameInput = displayName,
             observedAt = observedAt,
             moment = moment,
@@ -43,7 +46,8 @@ class ComplianceAndDatesTest {
             method = method,
             glovesUsed = gloves,
             createdAt = observedAt,
-            updatedAt = observedAt
+            updatedAt = observedAt,
+            batchId = batchId
         ),
         personnelDisplayName = displayName,
         personnelIsActive = if (personnelId != null) true else null
@@ -58,178 +62,106 @@ class ComplianceAndDatesTest {
         assertEquals(0, report.overall.compliant)
         assertEquals(0, report.overall.nonCompliant)
         assertNull(report.overall.complianceRatePercent)
-        assertNull(report.methodDistribution.handrubPercent)
-        assertNull(report.methodDistribution.soapAndWaterPercent)
-        assertNull(report.gloveDistribution.yesPercent)
-        assertNull(report.gloveDistribution.noPercent)
         assertEquals("-", ComplianceCalculator.formatPercent(null))
     }
 
     @Test
-    fun mixedComplianceMethodsAndGlovesUseCorrectDenominators() {
-        val drId = UUID.randomUUID()
-        val rows = listOf(
-            // Compliant handrub with gloves YES (gloves must NOT alter compliance)
-            obs(Profession.DOCTOR, WhoMoment.BEFORE_PATIENT_CONTACT, true, HandHygieneMethod.ALCOHOL_BASED_HANDRUB, GloveUsage.YES, drId, "dr. Nadin"),
-            // Compliant soap & water with gloves NO
-            obs(Profession.DOCTOR, WhoMoment.AFTER_PATIENT_CONTACT, true, HandHygieneMethod.SOAP_AND_WATER, GloveUsage.NO, drId, "dr. Nadin"),
-            // Non-compliant with gloves YES (gloves do NOT make it compliant!)
-            obs(Profession.NURSE, WhoMoment.BEFORE_CLEAN_ASEPTIC_PROCEDURE, false, HandHygieneMethod.NOT_APPLICABLE, GloveUsage.YES),
-            // Non-compliant with gloves NOT_APPLICABLE (excluded from glove % denominator)
-            obs(Profession.STUDENT, WhoMoment.AFTER_PATIENT_SURROUNDINGS, false, HandHygieneMethod.NOT_APPLICABLE, GloveUsage.NOT_APPLICABLE)
-        )
+    fun moment3RequiresGlovesEvenWhenHandHygieneIsPerformed() {
+        val batchWithGloves = UUID.randomUUID()
+        val batchNoGloves = UUID.randomUUID()
+        val t = Instant.parse("2026-12-21T03:00:00Z")
+
+        val compliantSession = WhoMoment.entries.map { m ->
+            obs(
+                profession = Profession.DOCTOR,
+                moment = m,
+                performed = true,
+                method = HandHygieneMethod.SOAP_AND_WATER,
+                gloves = if (m.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE,
+                batchId = batchWithGloves,
+                observedAt = t
+            )
+        }
+        val missingGlovesSession = WhoMoment.entries.map { m ->
+            obs(
+                profession = Profession.DOCTOR,
+                moment = m,
+                performed = true,
+                method = HandHygieneMethod.ALCOHOL_BASED_HANDRUB,
+                gloves = if (m.requiresGloves) GloveUsage.NO else GloveUsage.NOT_APPLICABLE,
+                batchId = batchNoGloves,
+                observedAt = t.plusSeconds(60)
+            )
+        }
 
         val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.TODAY, LocalDate.of(2026, 12, 21), jakarta)
-        val report = ComplianceCalculator.calculate(rows, range, jakarta)
+        val report = ComplianceCalculator.calculate(compliantSession + missingGlovesSession, range, jakarta)
 
-        assertEquals(4, report.overall.total)
-        assertEquals(2, report.overall.compliant)
-        assertEquals(2, report.overall.nonCompliant)
+        // 2 sessions total: only the one WITH gloves on M3 is compliant -> 50%
+        assertEquals(2, report.overall.total)
+        assertEquals(1, report.overall.compliant)
+        assertEquals(1, report.overall.nonCompliant)
         assertEquals(50.0, report.overall.complianceRatePercent!!, 0.001)
 
-        // Method denominator = performed only (2)
-        assertEquals(2, report.methodDistribution.performedTotal)
-        assertEquals(50.0, report.methodDistribution.handrubPercent!!, 0.001)
-        assertEquals(50.0, report.methodDistribution.soapAndWaterPercent!!, 0.001)
-        assertEquals(2, report.methodDistribution.notApplicableCount)
+        // M1, M2, M4, M5 are 2/2 compliant; M3 is 1/2 compliant (missing gloves failed it!)
+        report.byMoment.forEach { mc ->
+            val expected = if (mc.moment.requiresGloves) 1 else 2
+            assertEquals("Moment ${mc.moment}", expected, mc.breakdown.compliant)
+        }
+    }
 
-        // Glove denominator = YES + NO only (3), NOT_APPLICABLE excluded (1)
-        assertEquals(3, report.gloveDistribution.applicableTotal)
-        assertEquals(2, report.gloveDistribution.yesCount)
-        assertEquals(1, report.gloveDistribution.noCount)
-        assertEquals(1, report.gloveDistribution.notApplicableCount)
-        assertEquals(66.666, report.gloveDistribution.yesPercent!!, 0.01)
-        assertEquals(33.333, report.gloveDistribution.noPercent!!, 0.01)
+    @Test
+    fun otherProfessionDetailsAreGroupedCaseInsensitively() {
+        val b1 = UUID.randomUUID()
+        val b2 = UUID.randomUUID()
+        val b3 = UUID.randomUUID()
+        val t = Instant.parse("2026-12-21T03:00:00Z")
 
-        // Doctor has multiple observations on same date -> 2 total, 2 compliant (100%)
-        val doctor = report.byProfession.first { it.profession == Profession.DOCTOR }
-        assertEquals(2, doctor.breakdown.total)
-        assertEquals(100.0, doctor.breakdown.complianceRatePercent!!, 0.001)
+        val apoteker1 = WhoMoment.entries.map { m ->
+            obs(Profession.OTHER, "Apoteker", m, true, HandHygieneMethod.SOAP_AND_WATER, if (m.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE, batchId = b1, observedAt = t)
+        }
+        val apoteker2 = WhoMoment.entries.map { m ->
+            obs(Profession.OTHER, "apoteker", m, false, HandHygieneMethod.NOT_APPLICABLE, if (m.requiresGloves) GloveUsage.NO else GloveUsage.NOT_APPLICABLE, batchId = b2, observedAt = t)
+        }
+        val cs = WhoMoment.entries.map { m ->
+            obs(Profession.OTHER, "CS", m, true, HandHygieneMethod.ALCOHOL_BASED_HANDRUB, if (m.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE, batchId = b3, observedAt = t)
+        }
 
-        // Nurse anonymous -> 1 total, 0 compliant (0%)
-        val nurse = report.byProfession.first { it.profession == Profession.NURSE }
-        assertEquals(1, nurse.breakdown.total)
-        assertEquals(0.0, nurse.breakdown.complianceRatePercent!!, 0.001)
+        val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.TODAY, LocalDate.of(2026, 12, 21), jakarta)
+        val report = ComplianceCalculator.calculate(apoteker1 + apoteker2 + cs, range, jakarta)
+
+        assertEquals(2, report.otherProfessionDetails.size)
+        val apoDetail = report.otherProfessionDetails.first { it.detailLabel.equals("Apoteker", ignoreCase = true) }
+        assertEquals(2, apoDetail.breakdown.total)
+        assertEquals(1, apoDetail.breakdown.compliant)
+        assertEquals(50.0, apoDetail.breakdown.complianceRatePercent!!, 0.001)
+
+        val csDetail = report.otherProfessionDetails.first { it.detailLabel == "CS" }
+        assertEquals(1, csDetail.breakdown.total)
+        assertEquals(1, csDetail.breakdown.compliant)
+        assertEquals(100.0, csDetail.breakdown.complianceRatePercent!!, 0.001)
+    }
+
+    @Test
+    fun mahasiswaExcludedFromActiveProfessionsWhenNoLegacyRows() {
+        val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.TODAY, LocalDate.of(2026, 12, 21), jakarta)
+        val report = ComplianceCalculator.calculate(emptyList(), range, jakarta)
+        assertEquals(listOf(Profession.DOCTOR, Profession.NURSE, Profession.OTHER), report.byProfession.map { it.profession })
     }
 
     @Test
     fun halfOpenPeriodBoundariesRespectAsiaJakartaLocalMidnight() {
-        // 2026-12-21 00:00 WIB == 2026-12-20 17:00 UTC
-        val range = PeriodBoundaryCalculator.calculate(
-            ReportPeriodType.TODAY,
-            LocalDate.of(2026, 12, 21),
-            jakarta
-        )
+        val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.TODAY, LocalDate.of(2026, 12, 21), jakarta)
         assertEquals(Instant.parse("2026-12-20T17:00:00Z"), range.startInclusive)
         assertEquals(Instant.parse("2026-12-21T17:00:00Z"), range.endExclusive)
     }
 
     @Test
     fun weekStartsMondayAndCrossesYearBoundaryCorrectly() {
-        // Wednesday 2026-12-30 -> week Mon 2026-12-28 .. Sun 2027-01-03
-        val range = PeriodBoundaryCalculator.calculate(
-            ReportPeriodType.THIS_WEEK,
-            LocalDate.of(2026, 12, 30),
-            jakarta
-        )
+        val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.THIS_WEEK, LocalDate.of(2026, 12, 30), jakarta)
         assertEquals(LocalDate.of(2026, 12, 28), range.startDate)
         assertEquals(LocalDate.of(2027, 1, 3), range.endDate)
         assertTrue(range.endExclusive!!.isAfter(range.startInclusive))
-    }
-
-    @Test
-    fun professionScopedReportAndMethodGloveTrendsMatchDomainRules() {
-        val day1 = Instant.parse("2026-12-20T03:00:00Z")
-        val day2 = Instant.parse("2026-12-21T03:00:00Z")
-        val rows = listOf(
-            obs(Profession.DOCTOR, WhoMoment.BEFORE_PATIENT_CONTACT, true, HandHygieneMethod.ALCOHOL_BASED_HANDRUB, GloveUsage.YES, observedAt = day1),
-            obs(Profession.DOCTOR, WhoMoment.AFTER_PATIENT_CONTACT, true, HandHygieneMethod.SOAP_AND_WATER, GloveUsage.NO, observedAt = day2),
-            obs(Profession.NURSE, WhoMoment.BEFORE_PATIENT_CONTACT, false, HandHygieneMethod.NOT_APPLICABLE, GloveUsage.YES, observedAt = day2)
-        )
-        val range = PeriodBoundaryCalculator.calculate(
-            ReportPeriodType.CUSTOM,
-            LocalDate.of(2026, 12, 21),
-            jakarta,
-            customStart = LocalDate.of(2026, 12, 20),
-            customEnd = LocalDate.of(2026, 12, 21)
-        )
-
-        val docReport = ComplianceCalculator.calculateForProfession(rows, Profession.DOCTOR, range, jakarta)
-        assertEquals(2, docReport.overall.total)
-        assertEquals(2, docReport.overall.compliant)
-        assertEquals(2, docReport.handrubTrends.size)
-        assertEquals(100.0, docReport.handrubTrends.first().complianceRatePercent!!, 0.001)
-        assertEquals(0.0, docReport.handrubTrends.last().complianceRatePercent!!, 0.001)
-        assertEquals(2, docReport.gloveTrends.size)
-        assertEquals(100.0, docReport.gloveTrends.first().complianceRatePercent!!, 0.001)
-        assertEquals(0.0, docReport.gloveTrends.last().complianceRatePercent!!, 0.001)
-
-        val nurseReport = ComplianceCalculator.calculateForProfession(rows, Profession.NURSE, range, jakarta)
-        assertEquals(1, nurseReport.overall.total)
-        assertEquals(0, nurseReport.overall.compliant)
-        assertEquals(0, nurseReport.handrubTrends.size) // no performed actions
-        assertEquals(1, nurseReport.gloveTrends.size)
-    }
-
-    @Test
-    fun strictFiveOfFiveBatchRuleCountsOneSessionNotFive() {
-        val t = Instant.parse("2026-12-21T03:00:00Z")
-        val batchA = UUID.randomUUID()
-        val batchB = UUID.randomUUID()
-        val personId = UUID.randomUUID()
-
-        // Person A: 5/5 moments done -> 1 evaluation, PATUH
-        val rowsA = WhoMoment.entries.map { m ->
-            obs(
-                profession = Profession.NURSE,
-                moment = m,
-                performed = true,
-                method = HandHygieneMethod.ALCOHOL_BASED_HANDRUB,
-                gloves = GloveUsage.YES,
-                personnelId = personId,
-                displayName = "Perawat A",
-                observedAt = t
-            ).let { it.copy(observation = it.observation.copy(batchId = batchA)) }
-        }
-
-        // Person B: 4/5 moments done (even with handrub & gloves) -> 1 evaluation, TIDAK PATUH
-        val rowsB = WhoMoment.entries.mapIndexed { idx, m ->
-            val performed = idx < 4
-            obs(
-                profession = Profession.NURSE,
-                moment = m,
-                performed = performed,
-                method = if (performed) HandHygieneMethod.ALCOHOL_BASED_HANDRUB else HandHygieneMethod.NOT_APPLICABLE,
-                gloves = GloveUsage.YES,
-                personnelId = null,
-                displayName = null,
-                observedAt = t.plusSeconds(60)
-            ).let { it.copy(observation = it.observation.copy(batchId = batchB)) }
-        }
-
-        val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.TODAY, LocalDate.of(2026, 12, 21), jakarta)
-        val report = ComplianceCalculator.calculate(rowsA + rowsB, range, jakarta)
-
-        // Must be 2 evaluations total (NOT 10!), 1 patuh (5/5), 1 tidak patuh (4/5) -> 50%
-        assertEquals(2, report.overall.total)
-        assertEquals(1, report.overall.compliant)
-        assertEquals(1, report.overall.nonCompliant)
-        assertEquals(50.0, report.overall.complianceRatePercent!!, 0.001)
-
-        // Per-moment counts: each moment was evaluated 2 times
-        report.byMoment.forEachIndexed { idx, mc ->
-            assertEquals(2, mc.breakdown.total)
-            assertEquals(if (idx < 4) 2 else 1, mc.breakdown.compliant)
-        }
-
-        // Profession nurse: 1/2 patuh (NOT 5/5!)
-        val nurse = report.byProfession.first { it.profession == Profession.NURSE }
-        assertEquals(2, nurse.breakdown.total)
-        assertEquals(1, nurse.breakdown.compliant)
-
-        // Method & gloves counted per session (2 sessions total, NOT 10)
-        assertEquals(2, report.methodDistribution.handrubCount)
-        assertEquals(2, report.gloveDistribution.yesCount)
     }
 
     @Test

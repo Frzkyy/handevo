@@ -7,22 +7,29 @@ package id.handhygiene.monitor.domain.model
 enum class Profession(val code: String, val labelId: String) {
     DOCTOR("DOCTOR", "Dokter"),
     NURSE("NURSE", "Perawat"),
-    STUDENT("STUDENT", "Mahasiswa"),
+    /** Retained strictly for safe decoding of legacy database rows; hidden from active UI. */
+    STUDENT("STUDENT", "Mahasiswa (lama)"),
     OTHER("OTHER", "Profesi Lainnya");
 
     companion object {
+        /** Active selectable professions (Mahasiswa removed per business rule update). */
+        val activeEntries: List<Profession> = listOf(DOCTOR, NURSE, OTHER)
+
         fun fromCode(code: String): Profession =
             entries.firstOrNull { it.code == code }
                 ?: throw IllegalArgumentException("Unknown Profession code: $code")
     }
 }
 
-enum class WhoMoment(val code: String, val number: Int, val labelId: String) {
-    BEFORE_PATIENT_CONTACT("BEFORE_PATIENT_CONTACT", 1, "Sebelum kontak pasien"),
-    BEFORE_CLEAN_ASEPTIC_PROCEDURE("BEFORE_CLEAN_ASEPTIC_PROCEDURE", 2, "Sebelum tindakan aseptik"),
-    AFTER_BODY_FLUID_EXPOSURE_RISK("AFTER_BODY_FLUID_EXPOSURE_RISK", 3, "Setelah risiko cairan tubuh"),
-    AFTER_PATIENT_CONTACT("AFTER_PATIENT_CONTACT", 4, "Setelah kontak pasien"),
-    AFTER_PATIENT_SURROUNDINGS("AFTER_PATIENT_SURROUNDINGS", 5, "Setelah kontak lingkungan pasien");
+enum class WhoMoment(val code: String, val number: Int, val labelId: String, val shortLabel: String) {
+    BEFORE_PATIENT_CONTACT("BEFORE_PATIENT_CONTACT", 1, "Sebelum kontak pasien", "M1"),
+    BEFORE_CLEAN_ASEPTIC_PROCEDURE("BEFORE_CLEAN_ASEPTIC_PROCEDURE", 2, "Sebelum tindakan aseptik", "M2"),
+    AFTER_BODY_FLUID_EXPOSURE_RISK("AFTER_BODY_FLUID_EXPOSURE_RISK", 3, "Setelah risiko cairan tubuh", "M3"),
+    AFTER_PATIENT_CONTACT("AFTER_PATIENT_CONTACT", 4, "Setelah kontak pasien", "M4"),
+    AFTER_PATIENT_SURROUNDINGS("AFTER_PATIENT_SURROUNDINGS", 5, "Setelah kontak lingkungan pasien", "M5");
+
+    val requiresGloves: Boolean
+        get() = this == AFTER_BODY_FLUID_EXPOSURE_RISK
 
     companion object {
         fun fromCode(code: String): WhoMoment =
@@ -32,9 +39,9 @@ enum class WhoMoment(val code: String, val number: Int, val labelId: String) {
 }
 
 enum class HandHygieneMethod(val code: String, val labelId: String) {
-    ALCOHOL_BASED_HANDRUB("ALCOHOL_BASED_HANDRUB", "Handrub (alkohol)"),
-    SOAP_AND_WATER("SOAP_AND_WATER", "Sabun dan air"),
-    NOT_APPLICABLE("NOT_APPLICABLE", "Tidak ada");
+    SOAP_AND_WATER("SOAP_AND_WATER", "Handwash"),
+    ALCOHOL_BASED_HANDRUB("ALCOHOL_BASED_HANDRUB", "Handrub"),
+    NOT_APPLICABLE("NOT_APPLICABLE", "Tidak");
 
     companion object {
         fun fromCode(code: String): HandHygieneMethod =
@@ -44,7 +51,7 @@ enum class HandHygieneMethod(val code: String, val labelId: String) {
 }
 
 enum class GloveUsage(val code: String, val labelId: String) {
-    YES("YES", "Ya"),
+    YES("YES", "Sarung tangan"),
     NO("NO", "Tidak"),
     NOT_APPLICABLE("NOT_APPLICABLE", "Tidak Berlaku");
 

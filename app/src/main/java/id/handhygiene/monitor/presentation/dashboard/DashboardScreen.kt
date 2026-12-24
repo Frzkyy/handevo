@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -59,13 +58,13 @@ import id.handhygiene.monitor.R
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.calculator.ComplianceReport
 import id.handhygiene.monitor.domain.model.Profession
+import id.handhygiene.monitor.ui.components.BarChartItem
 import id.handhygiene.monitor.ui.components.CustomDateRangeDialog
 import id.handhygiene.monitor.ui.components.EmptyStatePanel
 import id.handhygiene.monitor.ui.components.HorizontalBarMetricRow
 import id.handhygiene.monitor.ui.components.KpiCard
-import id.handhygiene.monitor.ui.components.PairedProporsiTrendSection
+import id.handhygiene.monitor.ui.components.PairedBarTrendSection
 import id.handhygiene.monitor.ui.components.PeriodFilterRow
-import id.handhygiene.monitor.ui.components.PieSlice
 import id.handhygiene.monitor.ui.components.SectionCard
 import id.handhygiene.monitor.ui.theme.CautionAmber
 import id.handhygiene.monitor.ui.theme.CompliantGreen
@@ -180,7 +179,6 @@ fun DashboardScreen(
                 }
 
                 else -> {
-                    // KPI grid (2x2)
                     val overall = report.overall
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -224,53 +222,41 @@ fun DashboardScreen(
                         )
                     }
 
-                    // 1. Proporsi Total Patuh / Tidak Patuh | Trend (semua profesi)
-                    PairedProporsiTrendSection(
-                        proporsiTitle = "Proporsi Total",
+                    // 1. Kepatuhan Total (Diagram Batang | Trend)
+                    PairedBarTrendSection(
+                        barTitle = "Batang Kepatuhan Total",
                         trendTitle = "Trend Total",
-                        slices = listOf(
-                            PieSlice(
-                                label = "Patuh",
+                        subtitle = "1. Semua profesi • Patuh = tidak ada [Tidak] & poin 3 wajib sarung tangan",
+                        items = listOf(
+                            BarChartItem(
+                                shortLabel = "Patuh",
                                 value = overall.compliant,
+                                maxValue = overall.total,
                                 color = CompliantGreen,
-                                detailText = "${overall.compliant}/${overall.total} patuh (${ComplianceCalculator.formatPercent(overall.complianceRatePercent)})"
+                                valueLabel = "${overall.compliant}/${overall.total}"
                             ),
-                            PieSlice(
-                                label = "Tidak Patuh",
+                            BarChartItem(
+                                shortLabel = "Tidak",
                                 value = overall.nonCompliant,
+                                maxValue = overall.total,
                                 color = NonCompliantRed,
-                                detailText = "${overall.nonCompliant}/${overall.total} (${ComplianceCalculator.formatPercent(if (overall.total == 0) null else overall.nonCompliant * 100.0 / overall.total)})"
+                                valueLabel = "${overall.nonCompliant}/${overall.total}"
                             )
                         ),
-                        centerValue = ComplianceCalculator.formatPercent(overall.complianceRatePercent),
-                        centerLabel = "${overall.compliant}/${overall.total} patuh",
                         trendPoints = report.trends,
-                        trendLineColor = rateColor(overall.complianceRatePercent),
-                        subtitle = "1. Semua profesi • Patuh wajib 5/5 momen WHO"
+                        trendLineColor = rateColor(overall.complianceRatePercent)
                     )
 
-                    // 2. Proporsi 5 Momen Cuci Tangan | Trend
-                    MomentsProporsiTrendCard(
+                    // 2. Kepatuhan 5 Momen WHO (Diagram Batang | Trend)
+                    MomentsBarTrendCard(
                         titlePrefix = "2. 5 Momen WHO",
                         report = report
                     )
 
-                    // 3. Proporsi Metode | Trend
-                    MethodsProporsiTrendCard(
-                        titlePrefix = "3. Metode Kebersihan",
-                        report = report
-                    )
-
-                    // 4. Proporsi Sarung Tangan | Trend
-                    GlovesProporsiTrendCard(
-                        titlePrefix = "4. Sarung Tangan",
-                        report = report
-                    )
-
-                    // 5. Kepatuhan Profesi (pilihan Dokter / Perawat / Mahasiswa / Lainnya) -> isi poin 2/3/4
+                    // 3. Kepatuhan per Profesi (Dokter / Perawat / Profesi Lainnya — no Mahasiswa)
                     SectionCard(
-                        title = "5. Kepatuhan per Profesi",
-                        subtitle = "Pilih profesi untuk melihat poin 2, 3, dan 4 khusus profesi tersebut."
+                        title = "3. Kepatuhan per Profesi",
+                        subtitle = "Pilih profesi untuk melihat diagram 5 momen WHO khusus profesi tersebut."
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
@@ -279,16 +265,13 @@ fun DashboardScreen(
                                     .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Profession.entries.forEach { prof ->
+                                Profession.activeEntries.forEach { prof ->
                                     val isSelected = state.selectedProfession == prof
                                     FilterChip(
                                         selected = isSelected,
                                         onClick = { viewModel.onProfessionTabSelected(prof) },
                                         label = {
-                                            Text(
-                                                text = prof.labelId,
-                                                style = MaterialTheme.typography.labelLarge
-                                            )
+                                            Text(prof.labelId, style = MaterialTheme.typography.labelLarge)
                                         },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -340,24 +323,34 @@ fun DashboardScreen(
                                         )
                                     }
                                 }
+
+                                // Show detailed breakdown when "Profesi Lainnya" is selected
+                                if (state.selectedProfession == Profession.OTHER &&
+                                    profReport.otherProfessionDetails.isNotEmpty()
+                                ) {
+                                    HorizontalDivider()
+                                    Text(
+                                        text = "Rincian Profesi Lainnya:",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    profReport.otherProfessionDetails.forEach { detail ->
+                                        val b = detail.breakdown
+                                        HorizontalBarMetricRow(
+                                            label = detail.detailLabel,
+                                            countText = "${b.compliant}/${b.total} patuh",
+                                            percent = b.complianceRatePercent,
+                                            barColor = rateColor(b.complianceRatePercent)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
-                    // Render Poin 2, 3, and 4 scoped to selected profession when data exists
                     val scoped = state.professionReports[state.selectedProfession]
                     if (scoped != null && scoped.overall.total > 0) {
-                        val pLabel = state.selectedProfession.labelId
-                        MomentsProporsiTrendCard(
-                            titlePrefix = "$pLabel • 5 Momen WHO",
-                            report = scoped
-                        )
-                        MethodsProporsiTrendCard(
-                            titlePrefix = "$pLabel • Metode",
-                            report = scoped
-                        )
-                        GlovesProporsiTrendCard(
-                            titlePrefix = "$pLabel • Sarung Tangan",
+                        MomentsBarTrendCard(
+                            titlePrefix = "${state.selectedProfession.labelId} • 5 Momen WHO",
                             report = scoped
                         )
                     }
@@ -432,29 +425,26 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun MomentsProporsiTrendCard(
+internal fun MomentsBarTrendCard(
     titlePrefix: String,
     report: ComplianceReport
 ) {
-    val totalMomentsDone = report.byMoment.sumOf { it.breakdown.compliant }
-    val totalMomentsPossible = report.byMoment.sumOf { it.breakdown.total }
-    val slices = report.byMoment.mapIndexed { idx, item ->
+    val barItems = report.byMoment.mapIndexed { idx, item ->
         val b = item.breakdown
-        PieSlice(
-            label = "${item.moment.number}. ${item.moment.labelId}",
+        BarChartItem(
+            shortLabel = item.moment.shortLabel,
             value = b.compliant,
+            maxValue = b.total.coerceAtLeast(1),
             color = MomentColors[idx % MomentColors.size],
-            detailText = "${b.compliant}/${b.total} patuh"
+            valueLabel = "${b.compliant}/${b.total}"
         )
     }
 
-    PairedProporsiTrendSection(
-        proporsiTitle = "Proporsi 5 Momen",
+    PairedBarTrendSection(
+        barTitle = "Batang 5 Momen",
         trendTitle = "Trend Patuh 5/5",
-        subtitle = "$titlePrefix • ${report.overall.compliant}/${report.overall.total} evaluasi patuh (wajib 5/5)",
-        slices = slices,
-        centerValue = "$totalMomentsDone/$totalMomentsPossible",
-        centerLabel = "momen",
+        subtitle = "$titlePrefix • ${report.overall.compliant}/${report.overall.total} patuh",
+        items = barItems,
         trendPoints = report.trends,
         trendLineColor = MaterialTheme.colorScheme.primary,
         extraContent = {
@@ -462,7 +452,7 @@ private fun MomentsProporsiTrendCard(
                 report.byMoment.forEachIndexed { idx, item ->
                     val b = item.breakdown
                     HorizontalBarMetricRow(
-                        label = "${item.moment.number}. ${item.moment.labelId}",
+                        label = "${item.moment.shortLabel} — ${item.moment.labelId}",
                         countText = "${b.compliant}/${b.total} patuh",
                         percent = b.complianceRatePercent,
                         barColor = MomentColors[idx % MomentColors.size]
@@ -474,98 +464,14 @@ private fun MomentsProporsiTrendCard(
 }
 
 @Composable
-private fun MethodsProporsiTrendCard(
-    titlePrefix: String,
-    report: ComplianceReport
-) {
-    val md = report.methodDistribution
-    val totalObs = report.overall.total
-    PairedProporsiTrendSection(
-        proporsiTitle = "Proporsi Metode",
-        trendTitle = "Trend Handrub",
-        subtitle = "$titlePrefix • Trend = % Handrub dari tindakan dilakukan",
-        slices = listOf(
-            PieSlice(
-                label = stringResource(R.string.method_handrub),
-                value = md.handrubCount,
-                color = MaterialTheme.colorScheme.primary,
-                detailText = "${md.handrubCount}/${md.performedTotal} (${ComplianceCalculator.formatPercent(md.handrubPercent)})"
-            ),
-            PieSlice(
-                label = stringResource(R.string.method_soap_water),
-                value = md.soapAndWaterCount,
-                color = SlateSecondary,
-                detailText = "${md.soapAndWaterCount}/${md.performedTotal} (${ComplianceCalculator.formatPercent(md.soapAndWaterPercent)})"
-            ),
-            PieSlice(
-                label = stringResource(R.string.method_not_applicable),
-                value = md.notApplicableCount,
-                color = NonCompliantRed.copy(alpha = 0.8f),
-                detailText = "${md.notApplicableCount}/$totalObs"
-            )
-        ),
-        centerValue = totalObs.toString(),
-        centerLabel = "total",
-        trendPoints = report.handrubTrends,
-        trendLineColor = MaterialTheme.colorScheme.primary
-    )
-}
-
-@Composable
-private fun GlovesProporsiTrendCard(
-    titlePrefix: String,
-    report: ComplianceReport
-) {
-    val gd = report.gloveDistribution
-    PairedProporsiTrendSection(
-        proporsiTitle = "Proporsi Sarung Tangan",
-        trendTitle = "Trend Pemakaian",
-        subtitle = "$titlePrefix • Persentase Ya/Tidak tanpa \"Tidak Berlaku\"",
-        slices = listOf(
-            PieSlice(
-                label = "Pakai sarung tangan (Ya)",
-                value = gd.yesCount,
-                color = CautionAmber,
-                detailText = "${gd.yesCount}/${gd.applicableTotal} (${ComplianceCalculator.formatPercent(gd.yesPercent)})"
-            ),
-            PieSlice(
-                label = "Tidak pakai sarung tangan",
-                value = gd.noCount,
-                color = SlateSecondary,
-                detailText = "${gd.noCount}/${gd.applicableTotal} (${ComplianceCalculator.formatPercent(gd.noPercent)})"
-            ),
-            PieSlice(
-                label = "Tidak Berlaku",
-                value = gd.notApplicableCount,
-                color = MaterialTheme.colorScheme.outline,
-                detailText = "${gd.notApplicableCount} observasi"
-            )
-        ),
-        centerValue = gd.applicableTotal.toString(),
-        centerLabel = "Ya+Tidak",
-        trendPoints = report.gloveTrends,
-        trendLineColor = CautionAmber
-    )
-}
-
-@Composable
 private fun AboutInfoRow(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
-private fun rateColor(percent: Double?): Color = when {
+internal fun rateColor(percent: Double?): Color = when {
     percent == null -> SlateSecondary
     percent >= 85.0 -> CompliantGreen
     percent >= 60.0 -> CautionAmber

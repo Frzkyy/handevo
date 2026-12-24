@@ -96,13 +96,14 @@ class XlsxWorkbookWriterTest {
                     observation = Observation(
                         id = UUID.randomUUID(),
                         personnelId = null,
-                        profession = Profession.NURSE,
+                        profession = Profession.OTHER,
+                        professionDetail = "CS",
                         observedAt = obsTime.plusSeconds(120),
                         moment = WhoMoment.AFTER_BODY_FLUID_EXPOSURE_RISK,
                         handHygienePerformed = false,
                         method = HandHygieneMethod.NOT_APPLICABLE,
-                        glovesUsed = GloveUsage.YES,
-                        notes = "Lupa cuci tangan setelah melepas sarung tangan",
+                        glovesUsed = GloveUsage.NO,
+                        notes = "Lupa cuci tangan dan sarung tangan",
                         createdAt = obsTime,
                         updatedAt = obsTime
                     ),
@@ -142,6 +143,8 @@ class XlsxWorkbookWriterTest {
                     .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
                 assertTrue("Summary must contain 0.5 for 50% compliance", summaryXml.contains("<v>0.5</v>"))
                 assertTrue("Summary must contain hospital name", summaryXml.contains("RS Contoh &amp; Anak"))
+                assertTrue("Summary must break down Profesi Lainnya", summaryXml.contains("RINCIAN PROFESI LAINNYA"))
+                assertTrue("Summary must include CS sub-profession", summaryXml.contains(">CS<"))
             }
         } finally {
             temp.delete()

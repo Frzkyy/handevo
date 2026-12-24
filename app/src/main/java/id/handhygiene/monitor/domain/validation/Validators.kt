@@ -18,25 +18,30 @@ data class ObservationDraft(
 )
 
 /**
- * Multi-moment checklist draft used in the Monitoring screen when recording a new session:
- * - If >= 1 moment is checked in No. 3 -> method in No. 5 MUST be Handrub or Sabun dan air.
- * - If 0 moments are checked in No. 3 -> method in No. 5 may be null or NOT_APPLICABLE ("Tidak ada").
+ * Per-moment input for the 5-moment evaluation form:
+ * - Each moment M1..M5 requires choosing Handwash / Handrub / Tidak.
+ * - M3 (After body fluid exposure risk) ALSO requires choosing Sarung tangan (YES) / Tidak (NO).
  */
-data class ObservationBatchDraft(
+data class MomentEvaluationInput(
+    val method: HandHygieneMethod? = null,
+    val glovesUsed: GloveUsage? = null
+)
+
+data class ObservationEvaluationDraft(
     val profession: Profession?,
     val professionDetail: String?,
     val nameInput: String,
     val nameConfirmedOrSkipped: Boolean,
-    val checkedMoments: Set<WhoMoment>,
-    val evaluateAllFiveMoments: Boolean = true,
-    val method: HandHygieneMethod?,
-    val glovesUsed: GloveUsage?,
+    val moments: Map<WhoMoment, MomentEvaluationInput>,
     val notes: String
 )
 
 sealed interface ValidationError {
     data object ProfessionRequired : ValidationError
+    data object ProfessionDetailRequired : ValidationError
     data object MomentRequired : ValidationError
+    data class MomentSelectionIncomplete(val moment: WhoMoment) : ValidationError
+    data object Moment3GlovesRequired : ValidationError
     data object PerformedRequired : ValidationError
     data object MethodRequired : ValidationError
     data object MethodMustBeNotApplicable : ValidationError
@@ -61,11 +66,14 @@ object ObservationValidator {
 
         if (draft.profession == null) {
             errors.add(ValidationError.ProfessionRequired)
+        } else if (draft.profession == Profession.OTHER && draft.professionDetail.isNullOrBlank()) {
+            errors.add(ValidationError.ProfessionDetailRequired)
         }
         if (draft.nameInput.isNotBlank() && !draft.nameConfirmedOrSkipped) {
             errors.add(ValidationError.NameConfirmationRequired)
         }
-        if (draft.moment == null) {
+        val moment = draft.moment
+        if (moment == null) {
             errors.add(ValidationError.MomentRequired)
         }
         when (draft.performed) {
@@ -81,8 +89,10 @@ object ObservationValidator {
                 }
             }
         }
-        if (draft.glovesUsed == null) {
-            errors.add(ValidationError.GlovesRequired)
+        if (moment?.requiresGloves == true &&
+            (draft.glovesUsed == null || draft.glovesUsed == GloveUsage.NOT_APPLICABLE)
+        ) {
+            errors.add(ValidationError.Moment3GlovesRequired)
         }
         if (draft.notes.length > MAX_NOTES_LENGTH) {
             errors.add(ValidationError.NotesTooLong(MAX_NOTES_LENGTH))
@@ -91,32 +101,29 @@ object ObservationValidator {
         return if (errors.isEmpty()) ValidationResult.Valid else ValidationResult.Invalid(errors)
     }
 
-    fun validateBatch(draft: ObservationBatchDraft): ValidationResult {
+    fun validateEvaluation(draft: ObservationEvaluationDraft): ValidationResult {
         val errors = mutableListOf<ValidationError>()
 
         if (draft.profession == null) {
             errors.add(ValidationError.ProfessionRequired)
+        } else if (draft.profession == Profession.OTHER && draft.professionDetail.isNullOrBlank()) {
+            errors.add(ValidationError.ProfessionDetailRequired)
         }
+
         if (draft.nameInput.isNotBlank() && !draft.nameConfirmedOrSkipped) {
             errors.add(ValidationError.NameConfirmationRequired)
         }
-        if (draft.checkedMoments.isNotEmpty()) {
-            // If at least one moment is checked, a valid performed method is mandatory.
-            if (draft.method == null || draft.method == HandHygieneMethod.NOT_APPLICABLE) {
-                errors.add(ValidationError.MethodRequired)
+
+        WhoMoment.entries.forEach { moment ->
+            val input = draft.moments[moment]
+            if (input?.method == null) {
+                errors.add(ValidationError.MomentSelectionIncomplete(moment))
             }
-        } else {
-            // When 0 moments are checked, method may be blank or NOT_APPLICABLE ("Tidak ada").
-            if (!draft.evaluateAllFiveMoments) {
-                errors.add(ValidationError.MomentRequired)
-            }
-            if (draft.method != null && draft.method != HandHygieneMethod.NOT_APPLICABLE) {
-                errors.add(ValidationError.MethodMustBeNotApplicable)
+            if (moment.requiresGloves && (input?.glovesUsed != GloveUsage.YES && input?.glovesUsed != GloveUsage.NO)) {
+                errors.add(ValidationError.Moment3GlovesRequired)
             }
         }
-        if (draft.glovesUsed == null) {
-            errors.add(ValidationError.GlovesRequired)
-        }
+
         if (draft.notes.length > MAX_NOTES_LENGTH) {
             errors.add(ValidationError.NotesTooLong(MAX_NOTES_LENGTH))
         }
@@ -132,4 +139,15 @@ object PersonnelValidator {
         } else {
             ValidationResult.Valid
         }
+
+    fun validate(name: String, profession: Profession, professionDetail: String): ValidationResult {
+        val errors = mutableListOf<ValidationError>()
+        if (name.trim().isEmpty()) {
+            errors.add(ValidationError.BlankPersonnelName)
+        }
+        if (profession == Profession.OTHER && professionDetail.trim().isEmpty()) {
+            errors.add(ValidationError.ProfessionDetailRequired)
+        }
+        return if (errors.isEmpty()) ValidationResult.Valid else ValidationResult.Invalid(errors)
+    }
 }
