@@ -32,13 +32,15 @@ class ComplianceAndDatesTest {
         personnelId: UUID? = null,
         displayName: String? = null,
         observedAt: Instant = Instant.parse("2026-12-21T03:00:00Z"),
-        batchId: UUID? = null
+        batchId: UUID? = null,
+        room: String? = "IGD"
     ): ObservationWithPersonnel = ObservationWithPersonnel(
         observation = Observation(
             id = UUID.randomUUID(),
             personnelId = personnelId,
             profession = profession,
             professionDetail = professionDetail,
+            room = room,
             observedNameInput = displayName,
             observedAt = observedAt,
             moment = moment,
@@ -175,5 +177,44 @@ class ComplianceAndDatesTest {
         )
         assertEquals(Instant.parse("2026-11-30T17:00:00Z"), range.startInclusive)
         assertEquals(Instant.parse("2026-12-31T17:00:00Z"), range.endExclusive)
+    }
+
+    @Test
+    fun roomsAreGroupedCaseInsensitivelyAndUnassignedSortedLast() {
+        val t = Instant.parse("2026-12-21T03:00:00Z")
+        val bIgd1 = UUID.randomUUID()
+        val bIgd2 = UUID.randomUUID()
+        val bIcu = UUID.randomUUID()
+        val bNull = UUID.randomUUID()
+
+        val igdCompliant = WhoMoment.entries.map { m ->
+            obs(Profession.DOCTOR, null, m, true, HandHygieneMethod.SOAP_AND_WATER, if (m.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE, batchId = bIgd1, observedAt = t, room = "IGD")
+        }
+        val igdNonCompliant = WhoMoment.entries.map { m ->
+            obs(Profession.NURSE, null, m, false, HandHygieneMethod.NOT_APPLICABLE, if (m.requiresGloves) GloveUsage.NO else GloveUsage.NOT_APPLICABLE, batchId = bIgd2, observedAt = t, room = "igd")
+        }
+        val icuCompliant = WhoMoment.entries.map { m ->
+            obs(Profession.NURSE, null, m, true, HandHygieneMethod.ALCOHOL_BASED_HANDRUB, if (m.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE, batchId = bIcu, observedAt = t, room = "ICU")
+        }
+        val legacyNull = WhoMoment.entries.map { m ->
+            obs(Profession.DOCTOR, null, m, true, HandHygieneMethod.SOAP_AND_WATER, if (m.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE, batchId = bNull, observedAt = t, room = null)
+        }
+
+        val all = igdCompliant + igdNonCompliant + icuCompliant + legacyNull
+        val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.TODAY, LocalDate.of(2026, 12, 21), jakarta)
+        val report = ComplianceCalculator.calculate(all, range, jakarta)
+
+        assertEquals(listOf("ICU", "IGD", "Belum diisi"), ComplianceCalculator.extractDistinctRooms(all))
+        assertEquals(3, report.byRoom.size)
+        assertEquals("Belum diisi", report.byRoom.last().roomLabel)
+
+        val igdReport = ComplianceCalculator.calculateForRoom(all, "IGD", range, jakarta)
+        assertEquals(2, igdReport.overall.total)
+        assertEquals(1, igdReport.overall.compliant)
+        assertEquals(50.0, igdReport.overall.complianceRatePercent!!, 0.001)
+
+        val icuReport = ComplianceCalculator.calculateForRoom(all, "icu", range, jakarta)
+        assertEquals(1, icuReport.overall.total)
+        assertEquals(100.0, icuReport.overall.complianceRatePercent!!, 0.001)
     }
 }

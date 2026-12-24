@@ -44,7 +44,8 @@ data class Observation(
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
-    val batchId: UUID? = null
+    val batchId: UUID? = null,
+    val room: String? = null
 ) {
     /**
      * Compliance rule:
@@ -99,6 +100,7 @@ data class DraftEvaluation(
     val m3Gloves: GloveUsage? = null,
     val m4Method: HandHygieneMethod? = null,
     val m5Method: HandHygieneMethod? = null,
+    val room: String? = null,
     val notes: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant

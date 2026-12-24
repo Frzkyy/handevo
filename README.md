@@ -9,13 +9,13 @@
 </p>
 
 <p align="center">
-  <strong>Versi:</strong> 2.3.0 &nbsp;|&nbsp;
+  <strong>Versi:</strong> 2.4.0 &nbsp;|&nbsp;
   <strong>Platform:</strong> Android 8.0+ (API 26–35) &nbsp;|&nbsp;
   <strong>Mode:</strong> 100% Offline
 </p>
 
 <p align="center">
-  <a href="https://github.com/Frzkyy/handevo/raw/main/releases/Handevo-v2.0.0.apk">
+  <a href="releases/Handevo-v2.4.0.apk">
     <img src="https://img.shields.io/badge/Download_APK-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download APK untuk Android" height="48" />
   </a>
 </p>
@@ -26,17 +26,17 @@
 
 | Atribut | Detail |
 |---|---|
-| **File APK** | [`releases/Handevo-v2.3.0.apk`](releases/Handevo-v2.3.0.apk) |
-| **Versi** | `2.3.0` (`versionCode: 9`) |
-| **Ukuran File** | `17.91 MB` (`18,776,098` bytes) |
+| **File APK** | [`releases/Handevo-v2.4.0.apk`](releases/Handevo-v2.4.0.apk) |
+| **Versi** | `2.4.0` (`versionCode: 10`) |
+| **Ukuran File** | `17.94 MB` (`18,812,330` bytes) |
 | **Package ID** | `id.handhygiene.monitor` |
-| **SHA-256** | `C72FC6790722B4CC80959B1AB1776C64400E3C4951024FBA2CBE469EC05C60F6` |
+| **SHA-256** | `B01A079038DCDE86DE77AE4EA53D14B23F4355D09CD1A47AC5D9D21D40036760` |
 
 ### Cara Install di Android
-1. Unduh file [`Handevo-v2.3.0.apk`](releases/Handevo-v2.3.0.apk) ke perangkat Android.
-2. Buka **File Manager** → temukan file `Handevo-v2.3.0.apk` → ketuk untuk menginstal.
+1. Unduh file [`Handevo-v2.4.0.apk`](releases/Handevo-v2.4.0.apk) ke perangkat Android.
+2. Buka **File Manager** → temukan file `Handevo-v2.4.0.apk` → ketuk untuk menginstal.
 3. Jika diminta izin **Instal aplikasi tidak dikenal**, aktifkan lalu lanjutkan instalasi.
-4. Jika memperbarui dari versi sebelumnya (`1.x`), data lama tetap tersimpan aman (migrasi database non-destruktif).
+4. Jika memperbarui dari versi sebelumnya (`1.x` / `2.x`), data lama tetap tersimpan aman (migrasi database non-destruktif; observasi lama tanpa ruangan tampil sebagai `"Belum diisi"`).
 
 ---
 
@@ -57,24 +57,26 @@
 
 - **Beranda (Ringkasan & Grafik)**
   - Kartu KPI: **Total Tenkes**, **Tingkat Kepatuhan**, **Patuh**, dan **Tidak Patuh**.
-  - Filter periode: *Hari ini*, *Minggu ini*, *Bulan ini*, *Tahun ini*, *Semua waktu*, dan *Rentang khusus*.
+  - Filter periode (*Hari ini*, *Minggu ini*, *Bulan ini*, *Tahun ini*, *Semua waktu*, *Rentang khusus*) dan **filter ruangan (`Semua` + setiap ruangan yang tercatat)**.
+  - Saat **`Semua`** dipilih, tampil ringkasan **Kepatuhan per Ruangan** (`X/Y patuh`).
   - Tampilan berdampingan **`Diagram Batang | Trend`** (**Vertical Bar Chart | Trend Line Chart**) untuk:
     1. Kepatuhan total semua profesi (`Patuh` vs `Tidak`).
     2. Kepatuhan 5 Momen Kebersihan Tangan WHO (`M1`–`M5`, format ringkas `X/Y patuh`).
     3. Analisis interaktif per profesi (`Dokter`, `Perawat`, `Profesi Lainnya` beserta rincian jenis profesi di dalamnya).
   - Tombol **`(i)` Tentang Aplikasi** menampilkan logo Handevo, nama aplikasi, versi saat ini, dan pembuat.
-- **Catat Observasi (4 Langkah)**
+- **Catat Observasi (5 Langkah)**
   1. Pilih **Profesi** (`Dokter`, `Perawat`, atau `Profesi Lainnya`). Jika memilih `Profesi Lainnya`, **jenis profesi wajib diisi** (mis. `Apoteker`, `CS`, `Labor`).
-  2. Isi **Nama orang** (opsional) dengan saran otomatis saat mengetik, tombol **`Pilih dari orang yang sudah ada`**, atau **`Lewati nama`**.
-  3. Isi **Kebersihan Tangan (5 Momen WHO)** per poin:
+  2. Isi **Ruangan** (ketik bebas atau pilih cepat dari ruangan yang pernah dipakai). Boleh kosong saat **`Simpan Sementara`**, **wajib diisi saat `Finalisasi`**.
+  3. Isi **Nama orang** (opsional) dengan saran otomatis saat mengetik, tombol **`Pilih dari orang yang sudah ada`**, atau **`Lewati nama`**.
+  4. Isi **Kebersihan Tangan (5 Momen WHO)** per poin:
      - **M1** (*Sebelum kontak pasien*): `Handwash` / `Handrub` / `Tidak`
      - **M2** (*Sebelum tindakan aseptik*): `Handwash` / `Handrub` / `Tidak`
      - **M3** (*Setelah risiko cairan tubuh*): `Handwash` / `Handrub` / `Tidak` **+ wajib** `Sarung tangan` / `Tidak`
      - **M4** (*Setelah kontak pasien*): `Handwash` / `Handrub` / `Tidak`
      - **M5** (*Setelah kontak lingkungan pasien*): `Handwash` / `Handrub` / `Tidak`
-  4. Tambahkan **Catatan** (opsional, tanpa data pribadi pasien).
+  5. Tambahkan **Catatan** (opsional, tanpa data pribadi pasien).
   - **`Simpan Sementara` (tombol besar):** menyimpan progres sebagian ke tab **Riwayat** (tanpa auto-save) untuk diedit lagi nanti; **belum dihitung** di Beranda maupun Laporan.
-  - **`Finalisasi` (tombol kecil):** memvalidasi seluruh 5 momen (+ sarung tangan M3 & jenis `Profesi Lainnya`), menampilkan dialog konfirmasi beserta **checkbox peringatan wajib dicentang**, lalu mengunci data secara permanen.
+  - **`Finalisasi` (tombol kecil):** memvalidasi ruangan + seluruh 5 momen (+ sarung tangan M3 & jenis `Profesi Lainnya`), menampilkan dialog konfirmasi beserta **checkbox peringatan wajib dicentang**, lalu mengunci data secara permanen.
   - **Aturan Kepatuhan:** suatu momen dinilai **Patuh** jika tidak memilih `Tidak` (`Handwash` atau `Handrub`), dan khusus **M3** wajib memakai **`Sarung tangan`**. Evaluasi keseluruhan dinyatakan **Patuh** jika seluruh `5/5` momen patuh.
 - **Manajemen Tenaga Kesehatan (`Tenkes`)**
   - Tambah, ubah, cari, filter profesi (`Dokter`, `Perawat`, `Profesi Lainnya` dengan keterangan wajib), nonaktifkan, dan aktifkan kembali tenaga kesehatan tanpa menghapus riwayat observasi.
@@ -82,9 +84,16 @@
   - Navigasi antar tanggal dengan pemilih kalender — pergantian hari tidak menghapus data.
   - Catatan **`Simpan Sementara`** ditandai badge peringatan (`SEMENTARA • X/5`), dapat dilanjutkan dengan form yang sama seperti tab **Catat**, atau dihapus.
   - Catatan yang sudah **`Finalisasi`** berstatus **Terkunci** (tidak dapat diubah atau dihapus).
-- **Laporan & Ekspor Excel (`.xlsx` Anonim + Grafik Asli Excel)**
-  - Menampilkan pratinjau metrik ringkas di aplikasi (tanpa chart di layar Laporan agar ringan & fokus).
-  - Mengekspor **6 lembar kerja** terformat & **anonim** (tanpa nama tenaga kesehatan maupun nama pengamat — hanya profesi/pekerjaan): *Ringkasan* (termasuk rincian `Profesi Lainnya`), *Detail Observasi*, *Rekap Profesi*, *Rekap Five Moments*, *Metode dan Sarung Tangan*, dan **`Grafik`** (3 chart asli OOXML Excel: *Diagram Batang Total*, *Diagram Batang 5 Momen WHO*, dan *Trend Kepatuhan (%)*).
+- **Laporan & Ekspor Excel (`.xlsx` Anonim + Grafik Asli Excel + Sheet per Ruangan)**
+  - Menampilkan pratinjau metrik ringkas (termasuk jumlah ruangan) di aplikasi tanpa chart di layar Laporan agar ringan & fokus.
+  - Mengekspor **1 file Excel** terformat & **anonim** (tanpa nama tenaga kesehatan maupun nama pengamat — hanya profesi/pekerjaan & ruangan):
+    1. *Ringkasan* (KPI keseluruhan, 5 Momen, Profesi, rincian `Profesi Lainnya`, dan **Rekapitulasi per Ruangan**).
+    2. *Detail Observasi* (anonim + kolom **Ruangan**).
+    3. *Rekap Profesi* (anonim, termasuk rincian `Profesi Lainnya`).
+    4. *Rekap Five Moments*.
+    5. *Metode dan Sarung Tangan*.
+    6. *Grafik* (4 chart asli OOXML Excel: *Batang Kepatuhan Total*, *Batang 5 Momen WHO*, *Trend Kepatuhan (%)*, dan ***Kepatuhan per Ruangan***).
+    7. *Sheet khusus untuk setiap ruangan* (`R. <nama ruangan>`, nama tab otomatis dirapikan agar valid di Excel) berisi KPI, tabel 5 Momen, Trend, Profesi, Rincian Profesi Lainnya, **serta 2 chart asli Excel** (*Batang 5 Momen* & *Trend Kepatuhan*) khusus ruangan tersebut.
   - Menggunakan aturan kalkulasi yang sama persis dengan Beranda, dengan validasi arsip ZIP/XML sebelum file dinyatakan berhasil disimpan.
 - **Pengaturan & Cadangan Data**
   - Identitas laporan opsional (nama rumah sakit, unit/ruangan, nama pengamat) dan zona waktu.
@@ -95,7 +104,7 @@
 ## Cara Menggunakan Aplikasi
 
 1. Buka tab **Tenkes** untuk menambahkan daftar tenaga kesehatan (opsional — observasi tetap bisa dicatat tanpa nama).
-2. Buka tab **Catat**, isi langkah 1–4. Tekan **`Simpan Sementara`** bila ingin melanjutkan nanti, atau tekan **`Finalisasi`** bila semua 5 momen sudah lengkap.
+2. Buka tab **Catat**, isi langkah 1–5 (termasuk **Ruangan** sebelum Finalisasi). Tekan **`Simpan Sementara`** bila ingin melanjutkan nanti, atau tekan **`Finalisasi`** bila semua 5 momen sudah lengkap.
 3. Bila disimpan sementara, buka tab **Riwayat** untuk melanjutkan/mengubah data hingga siap difinalisasi (centang peringatan konfirmasi untuk mengunci data).
 4. Pantau hasil dan tren kepatuhan di tab **Beranda** (pilih filter periode atau tab profesi sesuai kebutuhan).
 5. Tinjau, ubah, atau hapus catatan per tanggal melalui tab **Riwayat**.
@@ -133,7 +142,7 @@ Versi dependensi mengacu pada [`gradle/libs.versions.toml`](gradle/libs.versions
 ## Privasi, Keamanan & Keandalan Data
 
 - **Offline & Privat:** Tidak meminta izin `INTERNET`, tanpa server/cloud, tanpa analitik, dan tidak mengumpulkan data identitas pasien.
-- **Integritas Data:** Validasi domain ketat, transaksi Room atomik, enum disimpan dengan kode string stabil, migrasi skema eksplisit (`1.json` → `2.json`) tanpa *destructive migration*, dan validasi SHA-256 pada file backup.
+- **Integritas Data:** Validasi domain ketat, transaksi Room atomik, enum disimpan dengan kode string stabil, migrasi skema eksplisit (`1.json` → `2.json` → `3.json` → `4.json`) tanpa *destructive migration*, dan validasi SHA-256 pada file backup.
 - **Ketersediaan Data:** SQLite mode **WAL (`WRITE_AHEAD_LOGGING`)**, dialog konfirmasi sebelum simpan, *soft-delete* dengan Undo, dan fitur backup/restore lokal.
 
 ---
@@ -157,6 +166,16 @@ Output build:
 ---
 
 ## Riwayat Versi
+
+### `v2.4.0` (`versionCode: 10`)
+- **Pencatatan Ruangan:** Menambahkan langkah **2. Ruangan** pada tab **Catat** (input bebas + pilihan cepat dari ruangan sebelumnya, tidak hardcoded). Boleh kosong saat **`Simpan Sementara`**, wajib diisi saat **`Finalisasi`**, tampil di dialog konfirmasi & kartu/pencarian **Riwayat**.
+- **Beranda per Ruangan:** Menambahkan filter chip **`Semua`** + setiap ruangan yang tercatat sehingga KPI, diagram batang/trend, dan tab profesi mengikuti ruangan yang dipilih. Saat **`Semua`** aktif, tampil juga ringkasan **Kepatuhan per Ruangan**.
+- **Laporan Excel (1 file, anonim, per ruangan):**
+  - Menambahkan tabel **`REKAPITULASI PER RUANGAN`** di *Ringkasan* dan kolom **`Ruangan`** di *Detail Observasi* (tetap anonim).
+  - Menambahkan grafik ke-4 (*Kepatuhan per Ruangan*) di sheet *Grafik*.
+  - Membuat **sheet khusus untuk setiap ruangan** lengkap dengan KPI, tabel 5 Momen/Profesi/Trend, serta **2 grafik asli Excel** (*Batang 5 Momen* & *Trend Kepatuhan*) khusus ruangan tersebut (nama tab disanitasi sesuai aturan Excel `≤31` karakter).
+- **Database & Backup:** Room schema **v4** (`MIGRATION_3_4` non-destruktif, data lama tanpa ruangan tampil sebagai `"Belum diisi"`) dan format backup **v3** (tetap mendukung v1/v2).
+- Seluruh **30/30 unit test lulus**.
 
 ### `v2.3.0` (`versionCode: 9`)
 - Mengganti nama & hierarki tombol tab **Catat**: **`Simpan Sementara`** dibuat besar (utama, aman agar tidak salah tekan) dan **`Finalisasi`** dibuat kecil (sekunder).

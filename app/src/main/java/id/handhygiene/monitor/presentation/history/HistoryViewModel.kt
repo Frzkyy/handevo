@@ -99,6 +99,7 @@ class HistoryViewModel(
                     } else {
                         allSessions.filter { s ->
                             s.displayName.lowercase().contains(q) ||
+                                s.room.lowercase().contains(q) ||
                                 s.profession.labelId.lowercase().contains(q) ||
                                 s.professionDetail.orEmpty().lowercase().contains(q) ||
                                 s.rows.any { it.observation.notes.orEmpty().lowercase().contains(q) }
@@ -109,6 +110,7 @@ class HistoryViewModel(
                     } else {
                         allDrafts.filter { d ->
                             d.observedNameInput.orEmpty().lowercase().contains(q) ||
+                                d.room.orEmpty().lowercase().contains(q) ||
                                 d.profession?.labelId.orEmpty().lowercase().contains(q) ||
                                 d.professionDetail.orEmpty().lowercase().contains(q) ||
                                 d.notes.orEmpty().lowercase().contains(q)

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.calculator.ComplianceReport
+import id.handhygiene.monitor.domain.calculator.RoomCompliance
 import id.handhygiene.monitor.domain.model.Profession
 import id.handhygiene.monitor.domain.model.ReportPeriodType
 import id.handhygiene.monitor.domain.model.TimeRange
@@ -27,6 +28,9 @@ import java.time.ZoneId
 data class DashboardUiState(
     val selectedPeriod: ReportPeriodType = ReportPeriodType.TODAY,
     val selectedProfession: Profession = Profession.DOCTOR,
+    val selectedRoom: String? = null,
+    val availableRooms: List<String> = emptyList(),
+    val roomSummaries: List<RoomCompliance> = emptyList(),
     val customStart: LocalDate = LocalDate.now(),
     val customEnd: LocalDate = LocalDate.now(),
     val periodLabel: String = "",
@@ -42,7 +46,8 @@ private data class PeriodSelection(
     val customStart: LocalDate,
     val customEnd: LocalDate,
     val zoneId: ZoneId,
-    val refreshToken: Long
+    val refreshToken: Long,
+    val selectedRoom: String?
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,6 +64,7 @@ class DashboardViewModel(
     private val customRangeFlow = MutableStateFlow(todayInit to todayInit)
     private val zoneFlow = MutableStateFlow(initialZone)
     private val refreshFlow = MutableStateFlow(0L)
+    private val selectedRoomFlow = MutableStateFlow<String?>(null)
 
     private val _uiState = MutableStateFlow(
         DashboardUiState(customStart = todayInit, customEnd = todayInit)
@@ -73,8 +79,8 @@ class DashboardViewModel(
         }
 
         viewModelScope.launch {
-            combine(periodTypeFlow, customRangeFlow, zoneFlow, refreshFlow) { type, custom, zone, token ->
-                PeriodSelection(type, custom.first, custom.second, zone, token)
+            combine(periodTypeFlow, customRangeFlow, zoneFlow, refreshFlow, selectedRoomFlow) { type, custom, zone, token, room ->
+                PeriodSelection(type, custom.first, custom.second, zone, token, room)
             }
                 .flatMapLatest { sel ->
                     val referenceDate = timeProvider.today(sel.zoneId)
@@ -93,17 +99,27 @@ class DashboardViewModel(
                     _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
                 }
                 .collect { (rows, range, sel) ->
-                    val overallReport = ComplianceCalculator.calculate(rows, range, sel.zoneId)
+                    val allRoomsReport = ComplianceCalculator.calculate(rows, range, sel.zoneId)
+                    val distinctRooms = ComplianceCalculator.extractDistinctRooms(rows)
+                    val scopedReport = ComplianceCalculator.calculateForRoom(rows, sel.selectedRoom, range, sel.zoneId)
                     val perProfession = Profession.entries.associateWith { prof ->
-                        ComplianceCalculator.calculateForProfession(rows, prof, range, sel.zoneId)
+                        ComplianceCalculator.calculateForRoom(
+                            records = rows.filter { it.observation.profession == prof },
+                            roomLabel = sel.selectedRoom,
+                            timeRange = range,
+                            zoneId = sel.zoneId
+                        )
                     }
                     _uiState.update {
                         it.copy(
                             selectedPeriod = sel.type,
+                            selectedRoom = sel.selectedRoom,
+                            availableRooms = distinctRooms,
+                            roomSummaries = allRoomsReport.byRoom,
                             customStart = sel.customStart,
                             customEnd = sel.customEnd,
                             periodLabel = PeriodBoundaryCalculator.formatPeriodLabel(range),
-                            report = overallReport,
+                            report = scopedReport,
                             professionReports = perProfession,
                             isLoading = false,
                             errorMessage = null
@@ -123,6 +139,10 @@ class DashboardViewModel(
         } else {
             periodTypeFlow.value = period
         }
+    }
+
+    fun onRoomSelected(room: String?) {
+        selectedRoomFlow.value = room
     }
 
     fun onProfessionTabSelected(profession: Profession) {

@@ -2,6 +2,7 @@ package id.handhygiene.monitor.data.exporter
 
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.calculator.ComplianceReport
+import id.handhygiene.monitor.domain.calculator.TrendPoint
 import id.handhygiene.monitor.domain.model.AppSettings
 import id.handhygiene.monitor.domain.model.GloveUsage
 import id.handhygiene.monitor.domain.model.HandHygieneMethod
@@ -67,30 +68,112 @@ object XlsxWorkbookWriter {
         val zoneId: ZoneId
     )
 
+    private data class RoomSheetSpec(
+        val sheetNumber: Int,
+        val drawingNumber: Int,
+        val momentsChartNumber: Int,
+        val trendChartNumber: Int,
+        val roomLabel: String,
+        val sheetName: String,
+        val report: ComplianceReport
+    )
+
     fun write(output: OutputStream, data: WorkbookData) {
         val zip = ZipOutputStream(output, StandardCharsets.UTF_8)
-        writeEntry(zip, "[Content_Types].xml", contentTypesXml())
+
+        // Prepare sanitized, unique Excel sheet names for every room present in the report
+        val usedNames = REQUIRED_SHEETS.map { it.lowercase() }.toMutableSet()
+        val roomSpecs = data.report.byRoom.mapIndexed { idx, roomComp ->
+            val sheetName = sanitizeUniqueSheetName("R. ${roomComp.roomLabel}", usedNames)
+            val roomReport = ComplianceCalculator.calculateForRoom(
+                records = data.records,
+                roomLabel = roomComp.roomLabel,
+                timeRange = data.timeRange,
+                zoneId = data.zoneId
+            )
+            RoomSheetSpec(
+                sheetNumber = 7 + idx,
+                drawingNumber = 2 + idx,
+                momentsChartNumber = 5 + idx * 2,
+                trendChartNumber = 6 + idx * 2,
+                roomLabel = roomComp.roomLabel,
+                sheetName = sheetName,
+                report = roomReport
+            )
+        }
+
+        val allSheetNames = REQUIRED_SHEETS + roomSpecs.map { it.sheetName }
+        val totalSheets = allSheetNames.size
+        val totalDrawings = 1 + roomSpecs.size
+        val totalCharts = 4 + roomSpecs.size * 2
+
+        writeEntry(zip, "[Content_Types].xml", contentTypesXml(totalSheets, totalDrawings, totalCharts))
         writeEntry(zip, "_rels/.rels", rootRelsXml())
-        writeEntry(zip, "xl/workbook.xml", workbookXml())
-        writeEntry(zip, "xl/_rels/workbook.xml.rels", workbookRelsXml())
+        writeEntry(zip, "xl/workbook.xml", workbookXml(allSheetNames))
+        writeEntry(zip, "xl/_rels/workbook.xml.rels", workbookRelsXml(totalSheets))
         writeEntry(zip, "xl/styles.xml", stylesXml())
         writeEntry(zip, "xl/worksheets/sheet1.xml", buildSummarySheet(data))
         writeEntry(zip, "xl/worksheets/sheet2.xml", buildDetailSheet(data))
         writeEntry(zip, "xl/worksheets/sheet3.xml", buildPersonnelSheet(data))
         writeEntry(zip, "xl/worksheets/sheet4.xml", buildMomentsSheet(data))
         writeEntry(zip, "xl/worksheets/sheet5.xml", buildMethodGloveSheet(data))
+
+        // Sheet 6: Overall charts (Total, 5 Momen WHO, Trend, Kepatuhan per Ruangan)
         val trendRows = data.report.trends.ifEmpty {
-            listOf(id.handhygiene.monitor.domain.calculator.TrendPoint("-", 0, 0))
+            listOf(TrendPoint("-", 0, 0))
+        }
+        val roomChartRows = data.report.byRoom.ifEmpty {
+            listOf(
+                id.handhygiene.monitor.domain.calculator.RoomCompliance(
+                    roomLabel = "-",
+                    breakdown = id.handhygiene.monitor.domain.calculator.ComplianceBreakdown(0, 0, 0)
+                )
+            )
         }
         val trendStartRow = 19
         val trendEndRow = trendStartRow + trendRows.size - 1
-        writeEntry(zip, "xl/worksheets/sheet6.xml", buildChartsDataSheet(data, trendRows))
-        writeEntry(zip, "xl/worksheets/_rels/sheet6.xml.rels", sheet6RelsXml())
-        writeEntry(zip, "xl/drawings/drawing1.xml", drawing1Xml(chartStartRow = trendEndRow + 2))
+        val roomHeaderRow = trendEndRow + 3
+        val roomStartRow = roomHeaderRow + 1
+        val roomEndRow = roomStartRow + roomChartRows.size - 1
+
+        writeEntry(zip, "xl/worksheets/sheet6.xml", buildChartsDataSheet(data, trendRows, roomChartRows))
+        writeEntry(zip, "xl/worksheets/_rels/sheet6.xml.rels", sheetDrawingRelsXml(drawingNumber = 1))
+        writeEntry(zip, "xl/drawings/drawing1.xml", drawing1Xml(chartStartRow = roomEndRow + 2))
         writeEntry(zip, "xl/drawings/_rels/drawing1.xml.rels", drawing1RelsXml())
         writeEntry(zip, "xl/charts/chart1.xml", totalBarChartXml(data))
-        writeEntry(zip, "xl/charts/chart2.xml", momentsBarChartXml(data))
-        writeEntry(zip, "xl/charts/chart3.xml", trendLineChartXml(trendRows, trendStartRow, trendEndRow))
+        writeEntry(zip, "xl/charts/chart2.xml", momentsBarChartXml(data.report, "Grafik!", 10, 11, 15, "Kepatuhan 5 Momen WHO (Patuh vs Total)"))
+        writeEntry(zip, "xl/charts/chart3.xml", trendLineChartXml(trendRows, "Grafik!", 18, trendStartRow, trendEndRow, "Trend Kepatuhan (%)"))
+        writeEntry(zip, "xl/charts/chart4.xml", roomsBarChartXml(roomChartRows, roomHeaderRow, roomStartRow, roomEndRow))
+
+        // Sheets 7..N: Dedicated sheet + native OOXML bar & trend charts per room
+        roomSpecs.forEach { spec ->
+            val rTrendRows = spec.report.trends.ifEmpty { listOf(TrendPoint("-", 0, 0)) }
+            val rTrendHeaderRow = 17
+            val rTrendStartRow = 18
+            val rTrendEndRow = rTrendStartRow + rTrendRows.size - 1
+            val (sheetXml, chartAnchorRow) = buildRoomSheet(data, spec, rTrendRows)
+            val sheetPrefix = quoteSheetRef(spec.sheetName)
+
+            writeEntry(zip, "xl/worksheets/sheet${spec.sheetNumber}.xml", sheetXml)
+            writeEntry(zip, "xl/worksheets/_rels/sheet${spec.sheetNumber}.xml.rels", sheetDrawingRelsXml(drawingNumber = spec.drawingNumber))
+            writeEntry(zip, "xl/drawings/drawing${spec.drawingNumber}.xml", roomDrawingXml(chartAnchorRow, spec.roomLabel))
+            writeEntry(
+                zip,
+                "xl/drawings/_rels/drawing${spec.drawingNumber}.xml.rels",
+                roomDrawingRelsXml(spec.momentsChartNumber, spec.trendChartNumber)
+            )
+            writeEntry(
+                zip,
+                "xl/charts/chart${spec.momentsChartNumber}.xml",
+                momentsBarChartXml(spec.report, sheetPrefix, 9, 10, 14, "5 Momen WHO — ${spec.roomLabel}")
+            )
+            writeEntry(
+                zip,
+                "xl/charts/chart${spec.trendChartNumber}.xml",
+                trendLineChartXml(rTrendRows, sheetPrefix, rTrendHeaderRow, rTrendStartRow, rTrendEndRow, "Trend Kepatuhan — ${spec.roomLabel}")
+            )
+        }
+
         zip.finish()
         zip.flush()
     }
@@ -103,7 +186,8 @@ object XlsxWorkbookWriter {
 
     /**
      * Verifies that the generated XLSX archive is readable, non-empty, contains all
-     * required worksheet entries, and declares all 5 expected sheet names in workbook.xml.
+     * required core worksheet/chart entries, declares all expected sheets in workbook.xml,
+     * and that every dynamic worksheet/drawing/chart relationship resolves to an entry.
      */
     fun validateWorkbookFile(file: File): Boolean {
         if (!file.exists() || file.length() == 0L) return false
@@ -126,13 +210,25 @@ object XlsxWorkbookWriter {
                     "xl/drawings/_rels/drawing1.xml.rels",
                     "xl/charts/chart1.xml",
                     "xl/charts/chart2.xml",
-                    "xl/charts/chart3.xml"
+                    "xl/charts/chart3.xml",
+                    "xl/charts/chart4.xml"
                 )
                 if (requiredEntries.any { zip.getEntry(it) == null }) return false
                 val wbXml = zip.getInputStream(zip.getEntry("xl/workbook.xml"))
                     .bufferedReader(StandardCharsets.UTF_8)
                     .use { it.readText() }
-                REQUIRED_SHEETS.all { wbXml.contains("""name="${escapeXml(it)}"""") }
+                if (!REQUIRED_SHEETS.all { wbXml.contains("""name="${escapeXml(it)}"""") }) return false
+
+                // Verify every declared sheet relationship target exists in the zip
+                val wbRelsXml = zip.getInputStream(zip.getEntry("xl/_rels/workbook.xml.rels"))
+                    .bufferedReader(StandardCharsets.UTF_8)
+                    .use { it.readText() }
+                val targetRegex = Regex("""Target="([^"]+)"""")
+                targetRegex.findAll(wbRelsXml).forEach { match ->
+                    val target = match.groupValues[1].trimStart('/')
+                    if (zip.getEntry("xl/$target") == null) return false
+                }
+                true
             }
         }.getOrDefault(false)
     }
@@ -285,6 +381,46 @@ object XlsxWorkbookWriter {
             sheet.addBlankRow()
         }
 
+        // Recapitulation per room (Ruangan)
+        sheet.addRow(listOf(str("REKAPITULASI PER RUANGAN", STYLE_SECTION)), height = 22.0, mergeToCol = 5)
+        sheet.addRow(
+            listOf(
+                str("Ruangan", STYLE_TABLE_HEADER),
+                str("Total Tenkes", STYLE_TABLE_HEADER),
+                str("Patuh", STYLE_TABLE_HEADER),
+                str("Tidak Patuh", STYLE_TABLE_HEADER),
+                str("Kepatuhan (%)", STYLE_TABLE_HEADER)
+            ),
+            height = 22.0
+        )
+        if (data.report.byRoom.isEmpty()) {
+            sheet.addRow(
+                listOf(
+                    str("Belum ada data ruangan", STYLE_TEXT),
+                    num(0.0, STYLE_INT),
+                    num(0.0, STYLE_INT),
+                    num(0.0, STYLE_INT),
+                    str("-", STYLE_TEXT_CENTER)
+                ),
+                height = 19.0
+            )
+        } else {
+            data.report.byRoom.forEachIndexed { idx, rc ->
+                val alt = idx % 2 == 1
+                sheet.addRow(
+                    listOf(
+                        str(rc.roomLabel, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                        num(rc.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                        num(rc.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                        num(rc.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                        pctOrDash(rc.breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
+                    ),
+                    height = 19.0
+                )
+            }
+        }
+        sheet.addBlankRow()
+
         // Method & Gloves
         val md = data.report.methodDistribution
         sheet.addRow(listOf(str("DISTRIBUSI METODE (PENYEBUT: TINDAKAN DILAKUKAN = ${md.performedTotal})", STYLE_SECTION)), height = 22.0, mergeToCol = 5)
@@ -373,10 +509,10 @@ object XlsxWorkbookWriter {
     // Sheet 2 — Detail Observasi (Anonim — hanya profesi/pekerjaan, tanpa nama)
     // -------------------------------------------------------------------------
     private fun buildDetailSheet(data: WorkbookData): String {
-        val widths = listOf(6.0, 38.0, 13.0, 9.0, 26.0, 30.0, 16.0, 16.0, 20.0, 36.0)
+        val widths = listOf(6.0, 38.0, 13.0, 9.0, 22.0, 26.0, 30.0, 16.0, 16.0, 20.0, 36.0)
         val sheet = SheetBuilder(colWidths = widths)
         sheet.addRow(listOf(str("DETAIL OBSERVASI KEBERSIHAN TANGAN (ANONIM)", STYLE_TITLE)), height = 26.0, mergeToCol = widths.size)
-        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Tanpa nama tenaga kesehatan/pasien (hanya profesi)", STYLE_SUBTITLE)), height = 19.0, mergeToCol = widths.size)
+        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Tanpa nama tenaga kesehatan/pasien (hanya profesi & ruangan)", STYLE_SUBTITLE)), height = 19.0, mergeToCol = widths.size)
         sheet.addBlankRow()
 
         val headerRowNum = sheet.nextRowNumber()
@@ -386,6 +522,7 @@ object XlsxWorkbookWriter {
                 str("Observation ID", STYLE_TABLE_HEADER),
                 str("Tanggal", STYLE_TABLE_HEADER),
                 str("Waktu", STYLE_TABLE_HEADER),
+                str("Ruangan", STYLE_TABLE_HEADER),
                 str("Profesi / Pekerjaan", STYLE_TABLE_HEADER),
                 str("WHO Moment", STYLE_TABLE_HEADER),
                 str("Status", STYLE_TABLE_HEADER),
@@ -400,6 +537,8 @@ object XlsxWorkbookWriter {
         validRecords.forEachIndexed { idx, row ->
             val alt = idx % 2 == 1
             val obs = row.observation
+            val roomText = obs.room?.trim()?.takeIf { it.isNotEmpty() }
+                ?: id.handhygiene.monitor.domain.calculator.EvaluationSession.UNASSIGNED_ROOM_LABEL
             val profText = if (!obs.professionDetail.isNullOrBlank()) {
                 "${obs.profession.labelId} (${obs.professionDetail})"
             } else {
@@ -421,6 +560,7 @@ object XlsxWorkbookWriter {
                     str(obs.id.toString(), if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
                     str(PeriodBoundaryCalculator.formatLocalDate(obs.observedAt, data.zoneId), if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
                     str(PeriodBoundaryCalculator.formatLocalTime(obs.observedAt, data.zoneId), if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
+                    str(roomText, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
                     str(profText, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
                     str("${obs.moment.number}. ${obs.moment.labelId}", if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
                     str(if (obs.isCompliant) "Patuh" else "Tidak Patuh", if (obs.isCompliant) STYLE_COMPLIANT else STYLE_NON_COMPLIANT),
@@ -428,14 +568,14 @@ object XlsxWorkbookWriter {
                     str(gloveText, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
                     str(obs.notes.orEmpty(), if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP)
                 ),
-                height = estimateRowHeight(profText, obs.notes.orEmpty())
+                height = estimateRowHeight(roomText, profText, obs.notes.orEmpty())
             )
         }
 
         val lastRow = maxOf(headerRowNum, sheet.nextRowNumber() - 1)
         return sheet.toXml(
             freezeTopRows = headerRowNum,
-            autoFilterRef = "A$headerRowNum:J$lastRow",
+            autoFilterRef = "A$headerRowNum:K$lastRow",
             landscape = true,
             fitToWidth = 1
         )
@@ -654,13 +794,14 @@ object XlsxWorkbookWriter {
     }
 
     // -------------------------------------------------------------------------
-    // Sheet 6 — Grafik (Native OOXML Bar Charts + Trend Line Chart)
+    // Sheet 6 — Grafik (Native OOXML Bar Charts + Trend Line Chart + Room Chart)
     // -------------------------------------------------------------------------
     private fun buildChartsDataSheet(
         data: WorkbookData,
-        trendRows: List<id.handhygiene.monitor.domain.calculator.TrendPoint>
+        trendRows: List<TrendPoint>,
+        roomRows: List<id.handhygiene.monitor.domain.calculator.RoomCompliance>
     ): String {
-        val widths = listOf(28.0, 16.0, 16.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0)
+        val widths = listOf(28.0, 16.0, 16.0, 16.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0)
         val sheet = SheetBuilder(colWidths = widths)
         // Row 1
         sheet.addRow(listOf(str("GRAFIK KEPATUHAN KEBERSIHAN TANGAN — HANDEVO", STYLE_TITLE)), height = 26.0, mergeToCol = 6)
@@ -707,7 +848,7 @@ object XlsxWorkbookWriter {
         sheet.addRow(listOf(str("C. DATA TREN KEPATUHAN (%)", STYLE_SECTION)), height = 21.0, mergeToCol = 3)
         // Row 18
         sheet.addRow(listOf(str("Periode", STYLE_TABLE_HEADER), str("Kepatuhan (%)", STYLE_TABLE_HEADER)), height = 20.0)
-        // Rows 19..(18+N)
+        // Rows 19..(18+T)
         trendRows.forEachIndexed { idx, pt ->
             val alt = idx % 2 == 1
             val rateFraction = (pt.complianceRatePercent ?: 0.0) / 100.0
@@ -715,6 +856,31 @@ object XlsxWorkbookWriter {
                 listOf(
                     str(pt.label, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
                     num(rateFraction, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT)
+                ),
+                height = 19.0
+            )
+        }
+        // Blank row
+        sheet.addBlankRow()
+        // Section D: Per-room compliance table for chart4
+        sheet.addRow(listOf(str("D. DATA KEPATUHAN PER RUANGAN", STYLE_SECTION)), height = 21.0, mergeToCol = 4)
+        sheet.addRow(
+            listOf(
+                str("Ruangan", STYLE_TABLE_HEADER),
+                str("Patuh", STYLE_TABLE_HEADER),
+                str("Total", STYLE_TABLE_HEADER),
+                str("Kepatuhan (%)", STYLE_TABLE_HEADER)
+            ),
+            height = 20.0
+        )
+        roomRows.forEachIndexed { idx, rc ->
+            val alt = idx % 2 == 1
+            sheet.addRow(
+                listOf(
+                    str(rc.roomLabel, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                    num(rc.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num(rc.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    pctOrDash(rc.breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
                 ),
                 height = 19.0
             )
@@ -727,9 +893,175 @@ object XlsxWorkbookWriter {
         )
     }
 
-    private fun sheet6RelsXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    // -------------------------------------------------------------------------
+    // Dynamic Sheets 7..N — Per-room summary + native OOXML bar & trend charts
+    // -------------------------------------------------------------------------
+    private fun buildRoomSheet(
+        data: WorkbookData,
+        spec: RoomSheetSpec,
+        trendRows: List<TrendPoint>
+    ): Pair<String, Int> {
+        val widths = listOf(30.0, 16.0, 16.0, 16.0, 18.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0)
+        val sheet = SheetBuilder(colWidths = widths)
+        val r = spec.report
+
+        // Row 1
+        sheet.addRow(listOf(str("LAPORAN RUANGAN: ${spec.roomLabel.uppercase()}", STYLE_TITLE)), height = 26.0, mergeToCol = 5)
+        // Row 2
+        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Anonim (tanpa nama tenkes/pasien)", STYLE_SUBTITLE)), height = 19.0, mergeToCol = 5)
+        // Row 3
+        sheet.addBlankRow()
+        // Row 4
+        sheet.addRow(listOf(str("A. RINGKASAN KEPATUHAN RUANGAN", STYLE_SECTION)), height = 21.0, mergeToCol = 5)
+        // Row 5
+        sheet.addRow(
+            listOf(
+                str("Total Tenkes (Evaluasi)", STYLE_KPI_LABEL),
+                num(r.overall.total.toDouble(), STYLE_KPI_VALUE_INT),
+                str("", STYLE_DEFAULT),
+                str("Tingkat Kepatuhan (5/5)", STYLE_KPI_LABEL),
+                pctOrDash(r.overall.complianceRatePercent, STYLE_KPI_VALUE_PCT, STYLE_TEXT_CENTER)
+            ),
+            height = 24.0
+        )
+        // Row 6
+        sheet.addRow(
+            listOf(
+                str("Patuh", STYLE_KPI_LABEL),
+                num(r.overall.compliant.toDouble(), STYLE_KPI_VALUE_INT),
+                str("", STYLE_DEFAULT),
+                str("Tidak Patuh", STYLE_KPI_LABEL),
+                num(r.overall.nonCompliant.toDouble(), STYLE_KPI_VALUE_INT)
+            ),
+            height = 24.0
+        )
+        // Row 7
+        sheet.addBlankRow()
+        // Row 8
+        sheet.addRow(listOf(str("B. KEPATUHAN 5 MOMEN WHO", STYLE_SECTION)), height = 21.0, mergeToCol = 5)
+        // Row 9 (Header for room moments bar chart)
+        sheet.addRow(
+            listOf(
+                str("Momen", STYLE_TABLE_HEADER),
+                str("Patuh", STYLE_TABLE_HEADER),
+                str("Total", STYLE_TABLE_HEADER),
+                str("Tidak Patuh", STYLE_TABLE_HEADER),
+                str("Kepatuhan (%)", STYLE_TABLE_HEADER)
+            ),
+            height = 20.0
+        )
+        // Rows 10..14 (A10:C14 drive the room's 5-moment bar chart)
+        r.byMoment.forEachIndexed { idx, mc ->
+            val alt = idx % 2 == 1
+            sheet.addRow(
+                listOf(
+                    str(mc.moment.shortLabel, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                    num(mc.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num(mc.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num(mc.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    pctOrDash(mc.breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
+                ),
+                height = 19.0
+            )
+        }
+        // Row 15
+        sheet.addBlankRow()
+        // Row 16
+        sheet.addRow(listOf(str("C. TREN KEPATUHAN (%)", STYLE_SECTION)), height = 21.0, mergeToCol = 5)
+        // Row 17 (Header for room trend line chart)
+        sheet.addRow(
+            listOf(
+                str("Periode", STYLE_TABLE_HEADER),
+                str("Kepatuhan (%)", STYLE_TABLE_HEADER),
+                str("Total Evaluasi", STYLE_TABLE_HEADER),
+                str("Patuh", STYLE_TABLE_HEADER),
+                str("Tidak Patuh", STYLE_TABLE_HEADER)
+            ),
+            height = 20.0
+        )
+        // Rows 18..(17+RT)
+        trendRows.forEachIndexed { idx, pt ->
+            val alt = idx % 2 == 1
+            val rateFraction = (pt.complianceRatePercent ?: 0.0) / 100.0
+            sheet.addRow(
+                listOf(
+                    str(pt.label, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                    num(rateFraction, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT),
+                    num(pt.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num(pt.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num((pt.total - pt.compliant).toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT)
+                ),
+                height = 19.0
+            )
+        }
+        sheet.addBlankRow()
+
+        // Section D: Professions in this room
+        sheet.addRow(listOf(str("D. KEPATUHAN PER PROFESI", STYLE_SECTION)), height = 21.0, mergeToCol = 5)
+        sheet.addRow(
+            listOf(
+                str("Profesi", STYLE_TABLE_HEADER),
+                str("Total Tenkes", STYLE_TABLE_HEADER),
+                str("Patuh", STYLE_TABLE_HEADER),
+                str("Tidak Patuh", STYLE_TABLE_HEADER),
+                str("Kepatuhan (%)", STYLE_TABLE_HEADER)
+            ),
+            height = 20.0
+        )
+        r.byProfession.forEachIndexed { idx, pc ->
+            val alt = idx % 2 == 1
+            sheet.addRow(
+                listOf(
+                    str(pc.profession.labelId, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                    num(pc.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num(pc.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num(pc.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    pctOrDash(pc.breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
+                ),
+                height = 19.0
+            )
+        }
+
+        if (r.otherProfessionDetails.isNotEmpty()) {
+            sheet.addBlankRow()
+            sheet.addRow(listOf(str("E. RINCIAN PROFESI LAINNYA", STYLE_SECTION)), height = 21.0, mergeToCol = 5)
+            sheet.addRow(
+                listOf(
+                    str("Jenis Profesi Lainnya", STYLE_TABLE_HEADER),
+                    str("Total Tenkes", STYLE_TABLE_HEADER),
+                    str("Patuh", STYLE_TABLE_HEADER),
+                    str("Tidak Patuh", STYLE_TABLE_HEADER),
+                    str("Kepatuhan (%)", STYLE_TABLE_HEADER)
+                ),
+                height = 20.0
+            )
+            r.otherProfessionDetails.forEachIndexed { idx, d ->
+                val alt = idx % 2 == 1
+                sheet.addRow(
+                    listOf(
+                        str(d.detailLabel, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                        num(d.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                        num(d.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                        num(d.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                        pctOrDash(d.breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
+                    ),
+                    height = 19.0
+                )
+            }
+        }
+
+        val chartAnchorRow = sheet.nextRowNumber() + 2
+        val xml = sheet.toXml(
+            landscape = true,
+            fitToWidth = 1,
+            drawingRelId = "rId1"
+        )
+        return xml to chartAnchorRow
+    }
+
+    private fun sheetDrawingRelsXml(drawingNumber: Int): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing$drawingNumber.xml"/>
 </Relationships>"""
 
     private fun drawing1RelsXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -737,6 +1069,13 @@ object XlsxWorkbookWriter {
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>
   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart2.xml"/>
   <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart3.xml"/>
+  <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart4.xml"/>
+</Relationships>"""
+
+    private fun roomDrawingRelsXml(momentsChartNumber: Int, trendChartNumber: Int): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart$momentsChartNumber.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart$trendChartNumber.xml"/>
 </Relationships>"""
 
     private fun drawing1Xml(chartStartRow: Int): String {
@@ -744,6 +1083,8 @@ object XlsxWorkbookWriter {
         val r1 = r0 + 15
         val r2 = r1 + 2
         val r3 = r2 + 16
+        val r4 = r3 + 2
+        val r5 = r4 + 16
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
           xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -790,6 +1131,63 @@ object XlsxWorkbookWriter {
       <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
       <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">
         <c:chart r:id="rId3"/>
+      </a:graphicData></a:graphic>
+    </xdr:graphicFrame>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>
+  <xdr:twoCellAnchor>
+    <xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r5</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:graphicFrame macro="">
+      <xdr:nvGraphicFramePr>
+        <xdr:cNvPr id="5" name="Kepatuhan per Ruangan"/>
+        <xdr:cNvGraphicFramePr/>
+      </xdr:nvGraphicFramePr>
+      <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
+      <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">
+        <c:chart r:id="rId4"/>
+      </a:graphicData></a:graphic>
+    </xdr:graphicFrame>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>
+</xdr:wsDr>"""
+    }
+
+    private fun roomDrawingXml(chartStartRow: Int, roomLabel: String): String {
+        val r0 = (chartStartRow - 1).coerceAtLeast(1)
+        val r1 = r0 + 15
+        val safeRoom = escapeXml(sanitizeXmlText(roomLabel))
+        return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+          xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+          xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">
+  <xdr:twoCellAnchor>
+    <xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:graphicFrame macro="">
+      <xdr:nvGraphicFramePr>
+        <xdr:cNvPr id="2" name="5 Momen - $safeRoom"/>
+        <xdr:cNvGraphicFramePr/>
+      </xdr:nvGraphicFramePr>
+      <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
+      <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">
+        <c:chart r:id="rId1"/>
+      </a:graphicData></a:graphic>
+    </xdr:graphicFrame>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>
+  <xdr:twoCellAnchor>
+    <xdr:from><xdr:col>5</xdr:col><xdr:colOff>120000</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:graphicFrame macro="">
+      <xdr:nvGraphicFramePr>
+        <xdr:cNvPr id="3" name="Trend - $safeRoom"/>
+        <xdr:cNvGraphicFramePr/>
+      </xdr:nvGraphicFramePr>
+      <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
+      <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">
+        <c:chart r:id="rId2"/>
       </a:graphicData></a:graphic>
     </xdr:graphicFrame>
     <xdr:clientData/>
@@ -848,16 +1246,24 @@ object XlsxWorkbookWriter {
 </c:chartSpace>"""
     }
 
-    private fun momentsBarChartXml(data: WorkbookData): String {
-        val cats = data.report.byMoment.map { it.moment.shortLabel }
-        val patuhVals = data.report.byMoment.map { it.breakdown.compliant.toDouble() }
-        val totalVals = data.report.byMoment.map { it.breakdown.total.toDouble() }
+    private fun momentsBarChartXml(
+        report: ComplianceReport,
+        sheetPrefix: String,
+        headerRow: Int,
+        startRow: Int,
+        endRow: Int,
+        title: String
+    ): String {
+        val cats = report.byMoment.map { it.moment.shortLabel }
+        val patuhVals = report.byMoment.map { it.breakdown.compliant.toDouble() }
+        val totalVals = report.byMoment.map { it.breakdown.total.toDouble() }
+        val safeTitle = escapeXml(sanitizeXmlText(title))
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"
               xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
               xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <c:chart>
-    <c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr b="1" sz="1200"/></a:pPr><a:r><a:t>Kepatuhan 5 Momen WHO (Patuh vs Total)</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
+    <c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr b="1" sz="1200"/></a:pPr><a:r><a:t>$safeTitle</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
     <c:plotArea>
       <c:layout/>
       <c:barChart>
@@ -865,17 +1271,17 @@ object XlsxWorkbookWriter {
         <c:grouping val="clustered"/>
         <c:ser>
           <c:idx val="0"/><c:order val="0"/>
-          <c:tx><c:strRef><c:f>Grafik!${'$'}B${'$'}10</c:f>${strCacheXml(listOf("Patuh"))}</c:strRef></c:tx>
+          <c:tx><c:strRef><c:f>$sheetPrefix${'$'}B${'$'}$headerRow</c:f>${strCacheXml(listOf("Patuh"))}</c:strRef></c:tx>
           <c:spPr><a:solidFill><a:srgbClr val="0F6B6E"/></a:solidFill></c:spPr>
-          <c:cat><c:strRef><c:f>Grafik!${'$'}A${'$'}11:${'$'}A${'$'}15</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
-          <c:val><c:numRef><c:f>Grafik!${'$'}B${'$'}11:${'$'}B${'$'}15</c:f>${numCacheXml(patuhVals)}</c:numRef></c:val>
+          <c:cat><c:strRef><c:f>$sheetPrefix${'$'}A${'$'}$startRow:${'$'}A${'$'}$endRow</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>$sheetPrefix${'$'}B${'$'}$startRow:${'$'}B${'$'}$endRow</c:f>${numCacheXml(patuhVals)}</c:numRef></c:val>
         </c:ser>
         <c:ser>
           <c:idx val="1"/><c:order val="1"/>
-          <c:tx><c:strRef><c:f>Grafik!${'$'}C${'$'}10</c:f>${strCacheXml(listOf("Total"))}</c:strRef></c:tx>
+          <c:tx><c:strRef><c:f>$sheetPrefix${'$'}C${'$'}$headerRow</c:f>${strCacheXml(listOf("Total"))}</c:strRef></c:tx>
           <c:spPr><a:solidFill><a:srgbClr val="94A3B8"/></a:solidFill></c:spPr>
-          <c:cat><c:strRef><c:f>Grafik!${'$'}A${'$'}11:${'$'}A${'$'}15</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
-          <c:val><c:numRef><c:f>Grafik!${'$'}C${'$'}11:${'$'}C${'$'}15</c:f>${numCacheXml(totalVals)}</c:numRef></c:val>
+          <c:cat><c:strRef><c:f>$sheetPrefix${'$'}A${'$'}$startRow:${'$'}A${'$'}$endRow</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>$sheetPrefix${'$'}C${'$'}$startRow:${'$'}C${'$'}$endRow</c:f>${numCacheXml(totalVals)}</c:numRef></c:val>
         </c:ser>
         <c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/></c:dLbls>
         <c:axId val="2001"/><c:axId val="2002"/>
@@ -890,29 +1296,33 @@ object XlsxWorkbookWriter {
     }
 
     private fun trendLineChartXml(
-        trendRows: List<id.handhygiene.monitor.domain.calculator.TrendPoint>,
+        trendRows: List<TrendPoint>,
+        sheetPrefix: String,
+        headerRow: Int,
         startRow: Int,
-        endRow: Int
+        endRow: Int,
+        title: String
     ): String {
         val cats = trendRows.map { it.label }
         val vals = trendRows.map { (it.complianceRatePercent ?: 0.0) / 100.0 }
+        val safeTitle = escapeXml(sanitizeXmlText(title))
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"
               xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
               xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <c:chart>
-    <c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr b="1" sz="1200"/></a:pPr><a:r><a:t>Trend Kepatuhan (%)</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
+    <c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr b="1" sz="1200"/></a:pPr><a:r><a:t>$safeTitle</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
     <c:plotArea>
       <c:layout/>
       <c:lineChart>
         <c:grouping val="standard"/>
         <c:ser>
           <c:idx val="0"/><c:order val="0"/>
-          <c:tx><c:strRef><c:f>Grafik!${'$'}B${'$'}18</c:f>${strCacheXml(listOf("Kepatuhan (%)"))}</c:strRef></c:tx>
+          <c:tx><c:strRef><c:f>$sheetPrefix${'$'}B${'$'}$headerRow</c:f>${strCacheXml(listOf("Kepatuhan (%)"))}</c:strRef></c:tx>
           <c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="0F6B6E"/></a:solidFill></a:ln></c:spPr>
           <c:marker><c:symbol val="circle"/><c:size val="7"/></c:marker>
-          <c:cat><c:strRef><c:f>Grafik!${'$'}A${'$'}$startRow:${'$'}A${'$'}$endRow</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
-          <c:val><c:numRef><c:f>Grafik!${'$'}B${'$'}$startRow:${'$'}B${'$'}$endRow</c:f>${numCacheXml(vals, "0.0%")}</c:numRef></c:val>
+          <c:cat><c:strRef><c:f>$sheetPrefix${'$'}A${'$'}$startRow:${'$'}A${'$'}$endRow</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>$sheetPrefix${'$'}B${'$'}$startRow:${'$'}B${'$'}$endRow</c:f>${numCacheXml(vals, "0.0%")}</c:numRef></c:val>
         </c:ser>
         <c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/></c:dLbls>
         <c:smooth val="0"/>
@@ -921,6 +1331,52 @@ object XlsxWorkbookWriter {
       <c:catAx><c:axId val="3001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="3002"/><c:crosses val="autoZero"/></c:catAx>
       <c:valAx><c:axId val="3002"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/><c:max val="1"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="0%" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="3001"/><c:crosses val="autoZero"/></c:valAx>
     </c:plotArea>
+    <c:plotVisOnly val="1"/>
+  </c:chart>
+</c:chartSpace>"""
+    }
+
+    private fun roomsBarChartXml(
+        roomRows: List<id.handhygiene.monitor.domain.calculator.RoomCompliance>,
+        headerRow: Int,
+        startRow: Int,
+        endRow: Int
+    ): String {
+        val cats = roomRows.map { it.roomLabel }
+        val patuhVals = roomRows.map { it.breakdown.compliant.toDouble() }
+        val totalVals = roomRows.map { it.breakdown.total.toDouble() }
+        return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"
+              xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+              xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:chart>
+    <c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr b="1" sz="1200"/></a:pPr><a:r><a:t>Kepatuhan per Ruangan (Patuh vs Total)</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
+    <c:plotArea>
+      <c:layout/>
+      <c:barChart>
+        <c:barDir val="col"/>
+        <c:grouping val="clustered"/>
+        <c:ser>
+          <c:idx val="0"/><c:order val="0"/>
+          <c:tx><c:strRef><c:f>Grafik!${'$'}B${'$'}$headerRow</c:f>${strCacheXml(listOf("Patuh"))}</c:strRef></c:tx>
+          <c:spPr><a:solidFill><a:srgbClr val="157347"/></a:solidFill></c:spPr>
+          <c:cat><c:strRef><c:f>Grafik!${'$'}A${'$'}$startRow:${'$'}A${'$'}$endRow</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>Grafik!${'$'}B${'$'}$startRow:${'$'}B${'$'}$endRow</c:f>${numCacheXml(patuhVals)}</c:numRef></c:val>
+        </c:ser>
+        <c:ser>
+          <c:idx val="1"/><c:order val="1"/>
+          <c:tx><c:strRef><c:f>Grafik!${'$'}C${'$'}$headerRow</c:f>${strCacheXml(listOf("Total"))}</c:strRef></c:tx>
+          <c:spPr><a:solidFill><a:srgbClr val="94A3B8"/></a:solidFill></c:spPr>
+          <c:cat><c:strRef><c:f>Grafik!${'$'}A${'$'}$startRow:${'$'}A${'$'}$endRow</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>Grafik!${'$'}C${'$'}$startRow:${'$'}C${'$'}$endRow</c:f>${numCacheXml(totalVals)}</c:numRef></c:val>
+        </c:ser>
+        <c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/></c:dLbls>
+        <c:axId val="4001"/><c:axId val="4002"/>
+      </c:barChart>
+      <c:catAx><c:axId val="4001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="4002"/><c:crosses val="autoZero"/></c:catAx>
+      <c:valAx><c:axId val="4002"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="#,##0" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="4001"/><c:crosses val="autoZero"/></c:valAx>
+    </c:plotArea>
+    <c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>
     <c:plotVisOnly val="1"/>
   </c:chart>
 </c:chartSpace>"""
@@ -1074,31 +1530,64 @@ object XlsxWorkbookWriter {
         zip.closeEntry()
     }
 
-    private fun contentTypesXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/worksheets/sheet5.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/worksheets/sheet6.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>
-  <Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
-  <Override PartName="/xl/charts/chart2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
-  <Override PartName="/xl/charts/chart3.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
-</Types>"""
+    /**
+     * Sanitizes a worksheet tab name for Excel OOXML:
+     * - Strips forbidden characters: `\ / ? * [ ] :`
+     * - Trims whitespace and leading/trailing single quotes
+     * - Enforces max length of 31 characters
+     * - Ensures case-insensitive uniqueness against [usedNamesLower]
+     */
+    internal fun sanitizeUniqueSheetName(raw: String, usedNamesLower: MutableSet<String>): String {
+        val cleaned = raw
+            .replace(Regex("""[\\/?*\[\]:]"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+            .trim('\'')
+            .ifEmpty { "Ruangan" }
+
+        val base = cleaned.take(31).trimEnd('\'', ' ').ifEmpty { "Ruangan" }
+        var candidate = base
+        var counter = 2
+        while (candidate.lowercase() in usedNamesLower) {
+            val suffix = " ($counter)"
+            val maxBaseLen = (31 - suffix.length).coerceAtLeast(1)
+            candidate = base.take(maxBaseLen).trimEnd('\'', ' ') + suffix
+            counter++
+        }
+        usedNamesLower.add(candidate.lowercase())
+        return candidate
+    }
+
+    /** Formats a sheet name prefix for Excel chart formulas (always quotes safely). */
+    private fun quoteSheetRef(sheetName: String): String =
+        "'${sheetName.replace("'", "''")}'!"
+
+    private fun contentTypesXml(totalSheets: Int, totalDrawings: Int, totalCharts: Int): String = buildString {
+        append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
+        append("""<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">""")
+        append("""<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>""")
+        append("""<Default Extension="xml" ContentType="application/xml"/>""")
+        append("""<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>""")
+        append("""<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>""")
+        for (i in 1..totalSheets) {
+            append("""<Override PartName="/xl/worksheets/sheet$i.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""")
+        }
+        for (i in 1..totalDrawings) {
+            append("""<Override PartName="/xl/drawings/drawing$i.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>""")
+        }
+        for (i in 1..totalCharts) {
+            append("""<Override PartName="/xl/charts/chart$i.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>""")
+        }
+        append("</Types>")
+    }
 
     private fun rootRelsXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
 </Relationships>"""
 
-    private fun workbookXml(): String {
-        val sheets = REQUIRED_SHEETS.mapIndexed { idx, name ->
+    private fun workbookXml(sheetNames: List<String>): String {
+        val sheets = sheetNames.mapIndexed { idx, name ->
             """<sheet name="${escapeXml(name)}" sheetId="${idx + 1}" r:id="rId${idx + 1}"/>"""
         }.joinToString("")
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -1107,16 +1596,15 @@ object XlsxWorkbookWriter {
 </workbook>"""
     }
 
-    private fun workbookRelsXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
-  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
-  <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>
-  <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet5.xml"/>
-  <Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet6.xml"/>
-  <Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-</Relationships>"""
+    private fun workbookRelsXml(totalSheets: Int): String = buildString {
+        append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
+        append("""<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">""")
+        for (i in 1..totalSheets) {
+            append("""<Relationship Id="rId$i" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet$i.xml"/>""")
+        }
+        append("""<Relationship Id="rId${totalSheets + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>""")
+        append("</Relationships>")
+    }
 
     private fun stylesXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">

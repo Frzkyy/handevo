@@ -291,6 +291,7 @@ private fun DraftHistoryCard(
         Profession.OTHER -> if (!draft.professionDetail.isNullOrBlank()) "${p.labelId} (${draft.professionDetail})" else p.labelId
         else -> p.labelId
     }
+    val roomLabel = draft.room?.takeIf { it.isNotBlank() } ?: "Ruangan belum diisi"
     val updatedText = PeriodBoundaryCalculator.formatLocalTime(draft.updatedAt, zoneId)
 
     Card(
@@ -308,7 +309,8 @@ private fun DraftHistoryCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(displayName, style = MaterialTheme.typography.titleMedium)
-                    Text("$profLabel • Diperbarui $updatedText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$profLabel • $updatedText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Ruangan: $roomLabel", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 Surface(color = CautionAmberContainer, shape = RoundedCornerShape(999.dp)) {
                     Row(
@@ -376,6 +378,7 @@ private fun CommittedSessionCard(session: EvaluationSession, zoneId: ZoneId) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(session.displayName, style = MaterialTheme.typography.titleMedium)
                     Text("$profText • $timeText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Ruangan: ${session.room}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 ComplianceStatusBadge(isCompliant = session.isCompliant)
             }

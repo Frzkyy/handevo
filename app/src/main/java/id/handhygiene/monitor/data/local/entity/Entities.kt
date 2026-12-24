@@ -112,7 +112,8 @@ data class PersonnelNameAliasEntity(
         Index(value = ["profession"]),
         Index(value = ["moment"]),
         Index(value = ["deleted_at_epoch_ms"]),
-        Index(value = ["batch_id"])
+        Index(value = ["batch_id"]),
+        Index(value = ["room"])
     ]
 )
 data class ObservationEntity(
@@ -146,7 +147,9 @@ data class ObservationEntity(
     @ColumnInfo(name = "deleted_at_epoch_ms")
     val deletedAtEpochMs: Long?,
     @ColumnInfo(name = "batch_id")
-    val batchId: String? = null
+    val batchId: String? = null,
+    @ColumnInfo(name = "room")
+    val room: String? = null
 ) {
     fun toDomain(): Observation = Observation(
         id = UUID.fromString(id),
@@ -163,7 +166,8 @@ data class ObservationEntity(
         createdAt = Instant.ofEpochMilli(createdAtEpochMs),
         updatedAt = Instant.ofEpochMilli(updatedAtEpochMs),
         deletedAt = deletedAtEpochMs?.let(Instant::ofEpochMilli),
-        batchId = batchId?.let(UUID::fromString)
+        batchId = batchId?.let(UUID::fromString),
+        room = room
     )
 }
 
@@ -224,6 +228,8 @@ data class DraftEvaluationEntity(
     val m4Method: String?,
     @ColumnInfo(name = "m5_method")
     val m5Method: String?,
+    @ColumnInfo(name = "room")
+    val room: String? = null,
     @ColumnInfo(name = "notes")
     val notes: String?,
     @ColumnInfo(name = "created_at_epoch_ms")
@@ -244,6 +250,7 @@ data class DraftEvaluationEntity(
         m3Gloves = m3Gloves?.let { runCatching { GloveUsage.fromCode(it) }.getOrNull() },
         m4Method = m4Method?.let { runCatching { HandHygieneMethod.fromCode(it) }.getOrNull() },
         m5Method = m5Method?.let { runCatching { HandHygieneMethod.fromCode(it) }.getOrNull() },
+        room = room,
         notes = notes,
         createdAt = Instant.ofEpochMilli(createdAtEpochMs),
         updatedAt = Instant.ofEpochMilli(updatedAtEpochMs)

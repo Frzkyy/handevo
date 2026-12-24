@@ -320,7 +320,65 @@ fun MonitoringScreen(
                 }
             }
 
-            // Step 2: Optional Person Name with live autocomplete & picker
+            // Step 2: Room (Ruangan) - optional for Simpan Sementara, mandatory for Finalisasi
+            SectionCard(title = stringResource(R.string.monitoring_step_room)) {
+                val roomError = state.validationErrors.any { it is ValidationError.RoomRequired }
+                OutlinedTextField(
+                    value = state.room,
+                    onValueChange = viewModel::onRoomChanged,
+                    label = { Text(stringResource(R.string.monitoring_room_label)) },
+                    placeholder = { Text(stringResource(R.string.monitoring_room_hint)) },
+                    isError = roomError,
+                    singleLine = true,
+                    trailingIcon = {
+                        if (state.room.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onRoomChanged("") }) {
+                                Icon(Icons.Rounded.Clear, contentDescription = stringResource(R.string.action_clear))
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (roomError) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FieldErrorText(stringResource(R.string.monitoring_room_error))
+                }
+                val roomQuery = state.room.trim().lowercase()
+                val suggestedRooms = if (roomQuery.isEmpty()) {
+                    state.availableRooms
+                } else {
+                    state.availableRooms.filter { it.lowercase().contains(roomQuery) }
+                }
+                if (suggestedRooms.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.monitoring_room_suggestions_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        suggestedRooms.forEach { roomName ->
+                            val isSelected = state.room.trim().equals(roomName, ignoreCase = true)
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { viewModel.onRoomSelectedFromChip(roomName) },
+                                label = { Text(roomName, style = MaterialTheme.typography.labelLarge) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                modifier = Modifier.heightIn(min = 42.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Step 3: Optional Person Name with live autocomplete & picker
             SectionCard(
                 title = stringResource(R.string.monitoring_step_name),
                 subtitle = stringResource(R.string.monitoring_name_helper)
@@ -485,7 +543,7 @@ fun MonitoringScreen(
                 }
             }
 
-            // Step 3: Per-Moment WHO Hygiene Selection (can be partially filled for Draft!)
+            // Step 4: Per-Moment WHO Hygiene Selection (can be partially filled for Draft!)
             SectionCard(
                 title = stringResource(R.string.monitoring_step_moment),
                 subtitle = "Bisa diisi sebagian lalu tekan \"Simpan Sementara\" untuk diedit lagi di Riwayat. Semua wajib lengkap saat \"Finalisasi\"."
@@ -511,7 +569,7 @@ fun MonitoringScreen(
                 }
             }
 
-            // Step 4: Optional Notes
+            // Step 5: Optional Notes
             SectionCard(title = stringResource(R.string.monitoring_step_notes)) {
                 OutlinedTextField(
                     value = state.notes,
@@ -1028,6 +1086,7 @@ private fun RecapitulationConfirmDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 RecapKeyValue("Profesi", recap.professionLabel)
+                RecapKeyValue("Ruangan", recap.room)
                 RecapKeyValue("Nama", recap.nameLabel)
                 if (recap.notes.isNotBlank()) RecapKeyValue("Catatan", recap.notes)
 

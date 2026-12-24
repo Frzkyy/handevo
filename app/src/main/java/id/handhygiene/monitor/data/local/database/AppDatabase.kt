@@ -27,7 +27,7 @@ import id.handhygiene.monitor.data.local.entity.PersonnelNameAliasEntity
         ObservationEntity::class,
         DraftEvaluationEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -76,6 +76,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds optional `room` column to observations and draft_evaluations for per-ward tracking. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE observations ADD COLUMN room TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_observations_room ON observations(room)")
+                db.execSQL("ALTER TABLE draft_evaluations ADD COLUMN room TEXT")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -83,7 +92,7 @@ abstract class AppDatabase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

@@ -60,6 +60,7 @@ class RoomDraftRepository(
             m3Gloves = command.m3Gloves?.code,
             m4Method = command.m4Method?.code,
             m5Method = command.m5Method?.code,
+            room = command.room?.trim()?.takeIf { it.isNotEmpty() },
             notes = command.notes?.trim()?.takeIf { it.isNotEmpty() },
             createdAtEpochMs = createdMs,
             updatedAtEpochMs = nowMs
@@ -139,6 +140,7 @@ class RoomDraftRepository(
             val notes = batchCommand.notes?.trim()?.takeIf { it.isNotEmpty() }
             val rawName = batchCommand.observedNameInput?.trim()?.takeIf { it.isNotEmpty() }
             val profDetail = batchCommand.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            val room = batchCommand.room?.trim()?.takeIf { it.isNotEmpty() }
             val observedAtMs = batchCommand.observedAt.toEpochMilli()
 
             val entities = batchCommand.items.map { item ->
@@ -157,7 +159,8 @@ class RoomDraftRepository(
                     createdAtEpochMs = nowMs,
                     updatedAtEpochMs = nowMs,
                     deletedAtEpochMs = null,
-                    batchId = batchId
+                    batchId = batchId,
+                    room = room
                 )
             }
 

@@ -178,6 +178,9 @@ interface ObservationDao {
     @Query("UPDATE observations SET deleted_at_epoch_ms = :deletedAt, updated_at_epoch_ms = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: String, deletedAt: Long, updatedAt: Long)
 
+    @Query("SELECT DISTINCT room FROM observations WHERE deleted_at_epoch_ms IS NULL AND room IS NOT NULL AND TRIM(room) != '' ORDER BY room COLLATE NOCASE ASC")
+    fun observeDistinctRooms(): Flow<List<String>>
+
     @Query("UPDATE observations SET deleted_at_epoch_ms = NULL, updated_at_epoch_ms = :updatedAt WHERE id = :id")
     suspend fun restore(id: String, updatedAt: Long)
 }

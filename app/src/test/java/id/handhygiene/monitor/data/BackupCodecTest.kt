@@ -49,6 +49,7 @@ class BackupCodecTest {
                     personnelId = pId,
                     profession = "DOCTOR",
                     professionDetail = null,
+                    room = "IGD",
                     observedNameInput = "dr. Nurhadi",
                     observedAtEpochMs = 3000L,
                     moment = "BEFORE_PATIENT_CONTACT",
@@ -68,6 +69,7 @@ class BackupCodecTest {
                     personnelId = pId,
                     profession = "DOCTOR",
                     professionDetail = null,
+                    room = "ICU Lantai 2",
                     observedNameInput = "dr. Nurhadi",
                     observedAtEpochMs = 4000L,
                     m1Method = "SOAP_AND_WATER",
@@ -95,9 +97,11 @@ class BackupCodecTest {
         val obs = decoded.observations.single()
         assertEquals(oId, obs.id)
         assertEquals(batchId, obs.batchId)
+        assertEquals("IGD", obs.room)
         assertEquals("Baris 1\n\"kutip\" & \\backslash\\ — ok", obs.notes)
         assertNull(obs.deletedAtEpochMs)
         assertEquals(1, decoded.drafts.size)
+        assertEquals("ICU Lantai 2", decoded.drafts.single().room)
         assertEquals("SOAP_AND_WATER", decoded.drafts.single().m1Method)
         assertNull(decoded.drafts.single().m2Method)
         assertEquals("YES", decoded.drafts.single().m3Gloves)

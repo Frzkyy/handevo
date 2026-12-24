@@ -243,6 +243,7 @@ fun ReportsScreen(
                         PreviewMetricRow("Patuh (5/5)", o.compliant.toString())
                         PreviewMetricRow("Tidak patuh", o.nonCompliant.toString())
                         PreviewMetricRow("Tingkat kepatuhan", ComplianceCalculator.formatPercent(o.complianceRatePercent))
+                        PreviewMetricRow("Jumlah ruangan", report.byRoom.size.toString())
                         if (o.total == 0) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -266,6 +267,7 @@ fun ReportsScreen(
                     Text(stringResource(R.string.reports_sheet_4), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.reports_sheet_5), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.reports_sheet_6), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.reports_sheet_7), style = MaterialTheme.typography.bodyMedium)
                 }
             }
 

@@ -63,6 +63,7 @@ data class SaveObservationCommand(
     val handHygienePerformed: Boolean,
     val method: HandHygieneMethod,
     val glovesUsed: GloveUsage,
+    val room: String? = null,
     val notes: String? = null
 )
 
@@ -83,6 +84,7 @@ data class SaveObservationBatchCommand(
     val observedAt: Instant,
     val items: List<SaveObservationBatchItem>,
     val glovesUsed: GloveUsage = GloveUsage.NOT_APPLICABLE,
+    val room: String? = null,
     val notes: String? = null
 )
 
@@ -105,6 +107,7 @@ data class SaveDraftCommand(
     val m3Gloves: GloveUsage? = null,
     val m4Method: HandHygieneMethod? = null,
     val m5Method: HandHygieneMethod? = null,
+    val room: String? = null,
     val notes: String? = null
 )
 
@@ -121,6 +124,7 @@ interface ObservationRepository {
     suspend fun getInRangeSnapshot(timeRange: TimeRange): List<ObservationWithPersonnel>
     suspend fun getById(id: UUID): ObservationWithPersonnel?
     suspend fun countInRange(timeRange: TimeRange): Int
+    fun observeDistinctRooms(): Flow<List<String>>
     suspend fun saveObservation(command: SaveObservationCommand): Observation
     suspend fun saveObservationsBatch(command: SaveObservationBatchCommand): List<Observation>
     suspend fun softDelete(id: UUID)

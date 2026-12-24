@@ -15,7 +15,7 @@ data class BackupPayload(
     val drafts: List<DraftEvaluationEntity> = emptyList()
 ) {
     companion object {
-        const val CURRENT_FORMAT_VERSION = 2
+        const val CURRENT_FORMAT_VERSION = 3
         const val APP_SIGNATURE = "hand-hygiene-monitor-backup"
     }
 }
@@ -111,7 +111,8 @@ object BackupCodec {
                 createdAtEpochMs = m.reqLong("createdAtEpochMs"),
                 updatedAtEpochMs = m.reqLong("updatedAtEpochMs"),
                 deletedAtEpochMs = m.optLong("deletedAtEpochMs"),
-                batchId = m.optString("batchId")
+                batchId = m.optString("batchId"),
+                room = m.optString("room")
             )
         }
 
@@ -129,6 +130,7 @@ object BackupCodec {
                 m3Gloves = m.optString("m3Gloves"),
                 m4Method = m.optString("m4Method"),
                 m5Method = m.optString("m5Method"),
+                room = m.optString("room"),
                 notes = m.optString("notes"),
                 createdAtEpochMs = m.reqLong("createdAtEpochMs"),
                 updatedAtEpochMs = m.reqLong("updatedAtEpochMs")
@@ -189,7 +191,8 @@ object BackupCodec {
             append("\"createdAtEpochMs\":${o.createdAtEpochMs},")
             append("\"updatedAtEpochMs\":${o.updatedAtEpochMs},")
             append("\"deletedAtEpochMs\":${o.deletedAtEpochMs ?: "null"},")
-            appendNullableField("batchId", o.batchId)
+            appendNullableField("batchId", o.batchId); append(",")
+            appendNullableField("room", o.room)
             append("}")
         }
         append("],\"drafts\":[")
@@ -208,6 +211,7 @@ object BackupCodec {
             appendNullableField("m3Gloves", d.m3Gloves); append(",")
             appendNullableField("m4Method", d.m4Method); append(",")
             appendNullableField("m5Method", d.m5Method); append(",")
+            appendNullableField("room", d.room); append(",")
             appendNullableField("notes", d.notes); append(",")
             append("\"createdAtEpochMs\":${d.createdAtEpochMs},")
             append("\"updatedAtEpochMs\":${d.updatedAtEpochMs}")

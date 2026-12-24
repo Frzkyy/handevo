@@ -62,6 +62,7 @@ data class RecapMomentEntry(
 
 data class ObservationRecap(
     val professionLabel: String,
+    val room: String,
     val nameLabel: String,
     val overallCompliant: Boolean,
     val compliantMomentsCount: Int,
@@ -76,6 +77,8 @@ data class MonitoringUiState(
     val todayObservationCount: Int = 0,
     val profession: Profession? = null,
     val professionDetail: String = "",
+    val room: String = "",
+    val availableRooms: List<String> = emptyList(),
     val nameInput: String = "",
     val nameSelection: NameSelectionState = NameSelectionState.Idle,
     val matchResult: IdentityResolutionResult = IdentityResolutionResult.BlankInput,
@@ -149,6 +152,17 @@ class MonitoringViewModel(
             }
         }
 
+        viewModelScope.launch {
+            observationRepository.observeDistinctRooms().collect { rooms ->
+                val cleaned = rooms
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinctBy { it.lowercase() }
+                    .sortedBy { it.lowercase() }
+                _uiState.update { it.copy(availableRooms = cleaned) }
+            }
+        }
+
         if (editDraftId != null) {
             loadDraft(editDraftId)
         }
@@ -193,6 +207,7 @@ class MonitoringViewModel(
                             originalDateLabel = dateLabel,
                             profession = draft.profession,
                             professionDetail = draft.professionDetail.orEmpty(),
+                            room = draft.room.orEmpty(),
                             nameInput = existingPerson?.displayName ?: draft.observedNameInput.orEmpty(),
                             nameSelection = selection,
                             momentInputs = inputs,
@@ -242,6 +257,22 @@ class MonitoringViewModel(
                 lastDraftMessage = null
             )
         }
+    }
+
+    fun onRoomChanged(value: String) {
+        val limited = value.take(ObservationValidator.MAX_ROOM_LENGTH)
+        _uiState.update { state ->
+            state.copy(
+                room = limited,
+                validationErrors = state.validationErrors.filterNot { it is ValidationError.RoomRequired },
+                lastSavedSummary = null,
+                lastDraftMessage = null
+            )
+        }
+    }
+
+    fun onRoomSelectedFromChip(roomName: String) {
+        onRoomChanged(roomName.trim())
     }
 
     fun onNameInputChanged(value: String) {
@@ -458,6 +489,7 @@ class MonitoringViewModel(
                 personnelId = personnelId,
                 profession = state.profession,
                 professionDetail = state.professionDetail.takeIf { state.profession == Profession.OTHER },
+                room = state.room.trim().takeIf { it.isNotEmpty() },
                 observedNameInput = rawName,
                 observedAt = state.originalObservedAt ?: timeProvider.now(),
                 m1Method = state.momentInputs[WhoMoment.BEFORE_PATIENT_CONTACT]?.method,
@@ -486,7 +518,8 @@ class MonitoringViewModel(
                                 todayObservationCount = prev.todayObservationCount,
                                 lastDraftMessage = "Tersimpan sementara (${saved.filledMomentsCount}/5 momen terisi). Lanjutkan & edit dari tab Riwayat sebelum di-Finalisasi.",
                                 activeZoneId = prev.activeZoneId,
-                                availablePersonnel = prev.availablePersonnel
+                                availablePersonnel = prev.availablePersonnel,
+                                availableRooms = prev.availableRooms
                             )
                         }
                     }
@@ -518,6 +551,7 @@ class MonitoringViewModel(
             ObservationEvaluationDraft(
                 profession = state.profession,
                 professionDetail = state.professionDetail,
+                room = state.room,
                 nameInput = state.nameInput,
                 nameConfirmedOrSkipped = nameConfirmedOrSkipped,
                 moments = state.momentInputs,
@@ -578,6 +612,7 @@ class MonitoringViewModel(
                 finalizationAcknowledged = false,
                 recap = ObservationRecap(
                     professionLabel = profLabel,
+                    room = state.room.trim(),
                     nameLabel = nameLabel,
                     overallCompliant = compliantCount == WhoMoment.entries.size,
                     compliantMomentsCount = compliantCount,
@@ -634,6 +669,7 @@ class MonitoringViewModel(
             confirmAliasForExistingId = aliasToConfirm,
             profession = profession,
             professionDetail = state.professionDetail.takeIf { profession == Profession.OTHER },
+            room = state.room.trim().takeIf { it.isNotEmpty() },
             observedNameInput = observedNameInput,
             observedAt = state.originalObservedAt ?: timeProvider.now(),
             items = items,
@@ -677,7 +713,8 @@ class MonitoringViewModel(
                             todayObservationCount = prev.todayObservationCount,
                             lastSavedSummary = "Evaluasi difinalisasi (terkunci & permanen): $statusText.",
                             activeZoneId = prev.activeZoneId,
-                            availablePersonnel = prev.availablePersonnel
+                            availablePersonnel = prev.availablePersonnel,
+                            availableRooms = prev.availableRooms
                         )
                     }
                 }

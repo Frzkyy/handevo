@@ -125,3 +125,18 @@ The following remain open for hospital/PPI validation before clinical production
   - Approved by: Repository owner (Said Fairuz Zacky).
   - Database migration impact: None (remains Room schema v3).
   - Test impact: Extended `XlsxWorkbookWriterTest` to validate all 6 sheets, native chart XML files, and cell reference syntax.
+
+- Date: 2026-12-24
+  - Decision: Per-room (`Ruangan`) monitoring, dashboard filter, and per-room Excel sheets & charts (`v2.4.0`, `versionCode: 10`, Room schema v4):
+    - **Database:** Added nullable `room` column (+ index `index_observations_room`) on `observations` and nullable `room` column on `draft_evaluations` via non-destructive `MIGRATION_3_4`. Legacy rows with `room == null` display as `"Belum diisi"` and sort last.
+    - **Backup codec:** Bumped format version to `v3` (backward-compatible with `v1`/`v2`), persisting `room` on both observations and drafts.
+    - **Recording (`Catat`):** Added step **2. Ruangan** (free-text + dynamic quick-pick chips from previously used rooms, no hardcoded rooms). Optional in `Simpan Sementara`, **mandatory upon `Finalisasi`** (`ValidationError.RoomRequired`). Displayed in recap confirmation dialog and **Riwayat** cards/search.
+    - **Beranda (Dashboard):** Added room filter chips (**`Semua`** + rooms from finalized evaluations) scoping KPIs, bar/trend charts, and profession breakdown. When **`Semua`** is selected, displays a **`Kepatuhan per Ruangan`** summary breakdown.
+    - **Excel report (`.xlsx`, still 1 workbook, anonymous):**
+      - `Ringkasan` adds **`REKAPITULASI PER RUANGAN`**.
+      - `Detail Observasi` adds **`Ruangan`** column (remains anonymous, `A..K`).
+      - `Grafik` adds Section D and a 4th native OOXML bar chart (*Kepatuhan per Ruangan*).
+      - Adds **1 dynamic sheet per room** (tab name sanitized `≤31` chars, deduplicated, forbidden characters stripped) containing that room's KPI, 5 Momen WHO, Profesi, Rincian Profesi Lainnya, **plus 2 native OOXML charts** (*5 Momen WHO* bar chart and *Trend Kepatuhan* line chart) scoped to that room.
+  - Approved by: Repository owner (Said Fairuz Zacky).
+  - Database migration impact: Room schema v3 → v4 (`MIGRATION_3_4`).
+  - Test impact: Added room tests in `ComplianceAndDatesTest`, `ObservationValidatorTest`, `BackupCodecTest`, and `XlsxWorkbookWriterTest`.

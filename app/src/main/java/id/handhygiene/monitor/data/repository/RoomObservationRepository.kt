@@ -49,6 +49,9 @@ class RoomObservationRepository(
             endExclusive = timeRange.endExclusive?.toEpochMilli()
         )
 
+    override fun observeDistinctRooms(): Flow<List<String>> =
+        observationDao.observeDistinctRooms()
+
     override suspend fun saveObservation(command: SaveObservationCommand): Observation {
         // Enforce core clinical integrity rules before entering the transaction.
         validatePerformedAndMethod(command.handHygienePerformed, command.method)
@@ -68,6 +71,7 @@ class RoomObservationRepository(
             val notes = command.notes?.trim()?.takeIf { it.isNotEmpty() }
             val rawName = command.observedNameInput?.trim()?.takeIf { it.isNotEmpty() }
             val profDetail = command.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            val room = command.room?.trim()?.takeIf { it.isNotEmpty() }
 
             if (command.existingId != null) {
                 val existingRow = observationDao.getById(command.existingId.toString())
@@ -85,7 +89,8 @@ class RoomObservationRepository(
                     method = command.method.code,
                     glovesUsed = command.glovesUsed.code,
                     notes = notes,
-                    updatedAtEpochMs = nowMs
+                    updatedAtEpochMs = nowMs,
+                    room = room
                 )
                 observationDao.update(updated)
                 updated.toDomain()
@@ -105,7 +110,8 @@ class RoomObservationRepository(
                     createdAtEpochMs = nowMs,
                     updatedAtEpochMs = nowMs,
                     deletedAtEpochMs = null,
-                    batchId = null
+                    batchId = null,
+                    room = room
                 )
                 observationDao.insert(entity)
                 entity.toDomain()
@@ -138,6 +144,7 @@ class RoomObservationRepository(
             val notes = command.notes?.trim()?.takeIf { it.isNotEmpty() }
             val rawName = command.observedNameInput?.trim()?.takeIf { it.isNotEmpty() }
             val profDetail = command.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            val room = command.room?.trim()?.takeIf { it.isNotEmpty() }
             val observedAtMs = command.observedAt.toEpochMilli()
 
             val entities = command.items.map { item ->
@@ -156,7 +163,8 @@ class RoomObservationRepository(
                     createdAtEpochMs = nowMs,
                     updatedAtEpochMs = nowMs,
                     deletedAtEpochMs = null,
-                    batchId = batchId
+                    batchId = batchId,
+                    room = room
                 )
             }
             observationDao.insertAll(entities)

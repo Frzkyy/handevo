@@ -8,6 +8,7 @@ import id.handhygiene.monitor.domain.model.WhoMoment
 data class ObservationDraft(
     val profession: Profession?,
     val professionDetail: String?,
+    val room: String = "",
     val nameInput: String,
     val nameConfirmedOrSkipped: Boolean,
     val moment: WhoMoment?,
@@ -30,6 +31,7 @@ data class MomentEvaluationInput(
 data class ObservationEvaluationDraft(
     val profession: Profession?,
     val professionDetail: String?,
+    val room: String = "",
     val nameInput: String,
     val nameConfirmedOrSkipped: Boolean,
     val moments: Map<WhoMoment, MomentEvaluationInput>,
@@ -39,6 +41,7 @@ data class ObservationEvaluationDraft(
 sealed interface ValidationError {
     data object ProfessionRequired : ValidationError
     data object ProfessionDetailRequired : ValidationError
+    data object RoomRequired : ValidationError
     data object MomentRequired : ValidationError
     data class MomentSelectionIncomplete(val moment: WhoMoment) : ValidationError
     data object Moment3GlovesRequired : ValidationError
@@ -60,6 +63,7 @@ object ObservationValidator {
     const val MAX_NOTES_LENGTH = 500
     const val MAX_NAME_LENGTH = 120
     const val MAX_PROFESSION_DETAIL_LENGTH = 80
+    const val MAX_ROOM_LENGTH = 80
 
     fun validate(draft: ObservationDraft): ValidationResult {
         val errors = mutableListOf<ValidationError>()
@@ -68,6 +72,10 @@ object ObservationValidator {
             errors.add(ValidationError.ProfessionRequired)
         } else if (draft.profession == Profession.OTHER && draft.professionDetail.isNullOrBlank()) {
             errors.add(ValidationError.ProfessionDetailRequired)
+        }
+
+        if (draft.room.isBlank()) {
+            errors.add(ValidationError.RoomRequired)
         }
         if (draft.nameInput.isNotBlank() && !draft.nameConfirmedOrSkipped) {
             errors.add(ValidationError.NameConfirmationRequired)
@@ -108,6 +116,10 @@ object ObservationValidator {
             errors.add(ValidationError.ProfessionRequired)
         } else if (draft.profession == Profession.OTHER && draft.professionDetail.isNullOrBlank()) {
             errors.add(ValidationError.ProfessionDetailRequired)
+        }
+
+        if (draft.room.isBlank()) {
+            errors.add(ValidationError.RoomRequired)
         }
 
         if (draft.nameInput.isNotBlank() && !draft.nameConfirmedOrSkipped) {

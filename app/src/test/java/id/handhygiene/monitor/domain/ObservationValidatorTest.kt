@@ -28,6 +28,7 @@ class ObservationValidatorTest {
         val draft = ObservationEvaluationDraft(
             profession = Profession.NURSE,
             professionDetail = null,
+            room = "IGD",
             nameInput = "",
             nameConfirmedOrSkipped = true,
             moments = completeMoments(),
@@ -37,10 +38,26 @@ class ObservationValidatorTest {
     }
 
     @Test
+    fun blankRoomIsRejectedOnFinalization() {
+        val draft = ObservationEvaluationDraft(
+            profession = Profession.NURSE,
+            professionDetail = null,
+            room = "   ",
+            nameInput = "",
+            nameConfirmedOrSkipped = true,
+            moments = completeMoments(),
+            notes = ""
+        )
+        val res = ObservationValidator.validateEvaluation(draft) as ValidationResult.Invalid
+        assertTrue(ValidationError.RoomRequired in res.errors)
+    }
+
+    @Test
     fun otherProfessionRequiresDetail() {
         val invalid = ObservationEvaluationDraft(
             profession = Profession.OTHER,
             professionDetail = "   ",
+            room = "ICU",
             nameInput = "",
             nameConfirmedOrSkipped = true,
             moments = completeMoments(),
@@ -58,6 +75,7 @@ class ObservationValidatorTest {
         val draft = ObservationEvaluationDraft(
             profession = Profession.DOCTOR,
             professionDetail = null,
+            room = "IGD",
             nameInput = "",
             nameConfirmedOrSkipped = true,
             moments = completeMoments(m3Gloves = null),
@@ -74,6 +92,7 @@ class ObservationValidatorTest {
         val draft = ObservationEvaluationDraft(
             profession = Profession.DOCTOR,
             professionDetail = null,
+            room = "IGD",
             nameInput = "",
             nameConfirmedOrSkipped = true,
             moments = map,
@@ -88,6 +107,7 @@ class ObservationValidatorTest {
         val draft = ObservationEvaluationDraft(
             profession = Profession.DOCTOR,
             professionDetail = null,
+            room = "IGD",
             nameInput = "dr. Nadin",
             nameConfirmedOrSkipped = false,
             moments = completeMoments(),

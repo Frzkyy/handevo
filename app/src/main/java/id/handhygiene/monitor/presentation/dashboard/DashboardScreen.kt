@@ -155,6 +155,52 @@ fun DashboardScreen(
                 onPeriodSelected = viewModel::onPeriodSelected
             )
 
+            val roomChips = (state.availableRooms + listOfNotNull(state.selectedRoom))
+                .distinctBy { it.lowercase() }
+            if (roomChips.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = state.selectedRoom == null,
+                        onClick = { viewModel.onRoomSelected(null) },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.dashboard_room_all),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier.heightIn(min = 42.dp)
+                    )
+                    roomChips.forEach { roomName ->
+                        val isSelected = state.selectedRoom?.equals(roomName, ignoreCase = true) == true
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { viewModel.onRoomSelected(roomName) },
+                            label = {
+                                Text(
+                                    text = roomName,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier.heightIn(min = 42.dp)
+                        )
+                    }
+                }
+            }
+
             val report = state.report
             when {
                 state.isLoading || report == null -> {
@@ -222,11 +268,12 @@ fun DashboardScreen(
                         )
                     }
 
+                    val roomScopeLabel = state.selectedRoom ?: "Semua ruangan"
                     // 1. Kepatuhan Total (Diagram Batang | Trend)
                     PairedBarTrendSection(
                         barTitle = "Batang Kepatuhan Total",
                         trendTitle = "Trend Total",
-                        subtitle = "1. Semua profesi • Patuh = tidak ada [Tidak] & poin 3 wajib sarung tangan",
+                        subtitle = "1. $roomScopeLabel • Patuh = tidak ada [Tidak] & poin 3 wajib sarung tangan",
                         items = listOf(
                             BarChartItem(
                                 shortLabel = "Patuh",
@@ -249,9 +296,29 @@ fun DashboardScreen(
 
                     // 2. Kepatuhan 5 Momen WHO (Diagram Batang | Trend)
                     MomentsBarTrendCard(
-                        titlePrefix = "2. 5 Momen WHO",
+                        titlePrefix = "2. 5 Momen WHO ($roomScopeLabel)",
                         report = report
                     )
+
+                    // 2b. Rekapitulasi per Ruangan (tampil ketika filter "Semua" aktif)
+                    if (state.selectedRoom == null && state.roomSummaries.isNotEmpty()) {
+                        SectionCard(
+                            title = stringResource(R.string.dashboard_by_room),
+                            subtitle = "Ringkasan kepatuhan setiap ruangan pada periode yang dipilih."
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                state.roomSummaries.forEach { rc ->
+                                    val b = rc.breakdown
+                                    HorizontalBarMetricRow(
+                                        label = rc.roomLabel,
+                                        countText = "${b.compliant}/${b.total} patuh",
+                                        percent = b.complianceRatePercent,
+                                        barColor = rateColor(b.complianceRatePercent)
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     // 3. Kepatuhan per Profesi (Dokter / Perawat / Profesi Lainnya — no Mahasiswa)
                     SectionCard(

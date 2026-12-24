@@ -83,11 +83,18 @@ data class TrendPoint(
         get() = if (total == 0) null else (compliant.toDouble() / total.toDouble()) * 100.0
 }
 
+/** Compliance summary for a specific ward / room (case-insensitive grouping). */
+data class RoomCompliance(
+    val roomLabel: String,
+    val breakdown: ComplianceBreakdown
+)
+
 data class ComplianceReport(
     val overall: ComplianceBreakdown,
     val byMoment: List<MomentCompliance>,
     val byProfession: List<ProfessionCompliance>,
     val otherProfessionDetails: List<ProfessionDetailCompliance>,
+    val byRoom: List<RoomCompliance> = emptyList(),
     val byPersonnel: List<PersonnelCompliance>,
     val methodDistribution: MethodDistribution,
     val gloveDistribution: GloveDistribution,
@@ -115,10 +122,15 @@ data class EvaluationSession(
     val rows: List<ObservationWithPersonnel>,
     val compliantMomentSet: Set<WhoMoment>,
     val isCompliant: Boolean,
-    val moment3Gloves: GloveUsage
+    val moment3Gloves: GloveUsage,
+    val room: String = UNASSIGNED_ROOM_LABEL
 ) {
     val totalMomentsInSession: Int get() = rows.size
     val compliantMomentsCount: Int get() = compliantMomentSet.size
+
+    companion object {
+        const val UNASSIGNED_ROOM_LABEL = "Belum diisi"
+    }
 }
 
 /**
@@ -168,6 +180,9 @@ object ComplianceCalculator {
                         "Tanpa nama (${obs0.profession.labelId})"
                     }
 
+                val roomLabel = obs0.room?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: EvaluationSession.UNASSIGNED_ROOM_LABEL
+
                 EvaluationSession(
                     sessionKey = key,
                     personnelId = obs0.personnelId,
@@ -179,7 +194,8 @@ object ComplianceCalculator {
                     rows = ordered,
                     compliantMomentSet = compliantMoments,
                     isCompliant = sessionCompliant,
-                    moment3Gloves = m3Gloves
+                    moment3Gloves = m3Gloves,
+                    room = roomLabel
                 )
             }
             .sortedBy { it.observedAt }
@@ -269,16 +285,69 @@ object ComplianceCalculator {
 
         val trends = buildSessionTrends(sessions, timeRange, zoneId) { it.isCompliant }
 
+        // Per-room breakdown grouped case-insensitively (legacy rows with null room -> "Belum diisi")
+        val byRoom = sessions
+            .groupBy { it.room.trim().lowercase(Locale.ROOT) }
+            .map { (key, list) ->
+                val label = if (key == EvaluationSession.UNASSIGNED_ROOM_LABEL.lowercase(Locale.ROOT)) {
+                    EvaluationSession.UNASSIGNED_ROOM_LABEL
+                } else {
+                    list.firstOrNull()?.room?.trim() ?: key
+                }
+                RoomCompliance(
+                    roomLabel = label,
+                    breakdown = breakdownOfSessions(list)
+                )
+            }
+            .sortedWith(
+                compareBy<RoomCompliance> { it.roomLabel == EvaluationSession.UNASSIGNED_ROOM_LABEL }
+                    .thenBy { it.roomLabel.lowercase(Locale.ROOT) }
+            )
+
         return ComplianceReport(
             overall = overall,
             byMoment = byMoment,
             byProfession = byProfession,
             otherProfessionDetails = otherDetails,
+            byRoom = byRoom,
             byPersonnel = byPersonnel,
             methodDistribution = MethodDistribution(handrub, soap, methodNa),
             gloveDistribution = GloveDistribution(gloveYes, gloveNo, gloveNa),
             trends = trends
         )
+    }
+
+    /** Returns normalized room labels present in [records] (sorted, "Belum diisi" last). */
+    fun extractDistinctRooms(records: List<ObservationWithPersonnel>): List<String> =
+        groupIntoSessions(records)
+            .groupBy { it.room.trim().lowercase(Locale.ROOT) }
+            .map { (key, list) ->
+                if (key == EvaluationSession.UNASSIGNED_ROOM_LABEL.lowercase(Locale.ROOT)) {
+                    EvaluationSession.UNASSIGNED_ROOM_LABEL
+                } else {
+                    list.first().room.trim()
+                }
+            }
+            .sortedWith(
+                compareBy<String> { it == EvaluationSession.UNASSIGNED_ROOM_LABEL }
+                    .thenBy { it.lowercase(Locale.ROOT) }
+            )
+
+    /** Filters records to a specific room (case-insensitive) and computes its report using identical rules. */
+    fun calculateForRoom(
+        records: List<ObservationWithPersonnel>,
+        roomLabel: String?,
+        timeRange: TimeRange,
+        zoneId: ZoneId
+    ): ComplianceReport {
+        if (roomLabel == null) return calculate(records, timeRange, zoneId)
+        val target = roomLabel.trim().lowercase(Locale.ROOT)
+        val filtered = records.filter { row ->
+            val r = row.observation.room?.trim()?.takeIf { it.isNotEmpty() }
+                ?: EvaluationSession.UNASSIGNED_ROOM_LABEL
+            r.lowercase(Locale.ROOT) == target
+        }
+        return calculate(filtered, timeRange, zoneId)
     }
 
     /** Reuses the exact same domain rules for profession-scoped Dashboard views. */
