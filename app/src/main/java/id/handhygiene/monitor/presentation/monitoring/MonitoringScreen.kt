@@ -41,6 +41,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -110,7 +111,7 @@ fun MonitoringScreen(
                 title = {
                     Column {
                         Text(
-                            text = if (isDraftEditMode) "Lanjutkan Draft" else stringResource(R.string.monitoring_title),
+                            text = if (isDraftEditMode) "Edit Simpan Sementara" else stringResource(R.string.monitoring_title),
                             style = MaterialTheme.typography.titleLarge
                         )
                         if (!isDraftEditMode) {
@@ -185,7 +186,7 @@ fun MonitoringScreen(
                     ) {
                         Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = CautionAmber)
                         Text(
-                            text = "Draft belum disubmit (dibuat ${state.originalDateLabel.orEmpty()}). Tidak dihitung di Beranda/Laporan sampai di-Submit.",
+                            text = "Status: Simpan Sementara (dibuat ${state.originalDateLabel.orEmpty()}). Belum dihitung di Beranda/Laporan sampai difinalisasi.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -210,7 +211,7 @@ fun MonitoringScreen(
                         ) {
                             Icon(Icons.Rounded.Lock, contentDescription = null, tint = CompliantGreen)
                             Text(
-                                text = "Berhasil Disubmit (Final & Terkunci)",
+                                text = "Berhasil Difinalisasi (Terkunci)",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = CompliantGreen
                             )
@@ -247,7 +248,7 @@ fun MonitoringScreen(
                         ) {
                             Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, tint = CautionAmber)
                             Text(
-                                text = "Draft Tersimpan",
+                                text = "Tersimpan Sementara",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = CautionAmber
                             )
@@ -487,7 +488,7 @@ fun MonitoringScreen(
             // Step 3: Per-Moment WHO Hygiene Selection (can be partially filled for Draft!)
             SectionCard(
                 title = stringResource(R.string.monitoring_step_moment),
-                subtitle = "Bisa diisi sebagian lalu klik \"Simpan Draft\" untuk dilanjutkan nanti di Riwayat. Semua wajib lengkap saat \"Submit\"."
+                subtitle = "Bisa diisi sebagian lalu tekan \"Simpan Sementara\" untuk diedit lagi di Riwayat. Semua wajib lengkap saat \"Finalisasi\"."
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     WhoMoment.entries.forEach { moment ->
@@ -529,52 +530,64 @@ fun MonitoringScreen(
 
             if (state.validationErrors.isNotEmpty()) {
                 InlineErrorBanner(
-                    message = "Untuk Submit final, lengkapi bagian yang ditandai. Atau tekan \"Simpan Draft\" untuk melanjutkan nanti."
+                    message = "Untuk Finalisasi, lengkapi bagian yang ditandai. Atau tekan \"Simpan Sementara\" untuk melanjutkan nanti."
                 )
             }
 
-            // Secondary Action: Explicit Simpan Draft (no auto-save!)
-            OutlinedButton(
+            // PRIMARY & LARGER ACTION: Simpan Sementara (safe default so users don't accidentally lock data)
+            Button(
                 onClick = { viewModel.onSaveDraft(onDraftSaved = { onNavigateBack?.invoke() }) },
                 enabled = !state.isSaving && !state.isSavingDraft,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.5.dp, CautionAmber)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 if (state.isSavingDraft) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp), color = CautionAmber)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Menyimpan draft…", color = CautionAmber)
+                    CircularProgressIndicator(strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("Menyimpan sementara…", style = MaterialTheme.typography.titleMedium)
                 } else {
-                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, tint = CautionAmber)
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(24.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = if (isDraftEditMode) "Simpan Draft (Perbarui)" else "Simpan Draft (Belum Submit)",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = CautionAmber
+                        text = if (isDraftEditMode) "Perbarui Simpan Sementara" else "Simpan Sementara",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
 
-            // Primary Action: Submit Final (locks permanently after recap confirmation)
-            Button(
-                onClick = viewModel::onRequestSubmitRecap,
-                enabled = !state.isSaving && !state.isSavingDraft,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = RoundedCornerShape(14.dp)
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // SMALLER SECONDARY ACTION: Finalisasi (requires warning checkbox inside dialog before locking)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
             ) {
-                if (state.isSaving) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(stringResource(R.string.monitoring_saving))
-                } else {
-                    Icon(Icons.Rounded.Save, contentDescription = null)
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text("Submit & Kunci Data", style = MaterialTheme.typography.titleSmall)
+                OutlinedButton(
+                    onClick = viewModel::onRequestSubmitRecap,
+                    enabled = !state.isSaving && !state.isSavingDraft,
+                    modifier = Modifier.heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CautionAmber.copy(alpha = 0.8f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CautionAmber)
+                ) {
+                    if (state.isSaving) {
+                        CircularProgressIndicator(
+                            color = CautionAmber,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Memproses…", style = MaterialTheme.typography.labelLarge)
+                    } else {
+                        Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Finalisasi", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
 
@@ -597,6 +610,8 @@ fun MonitoringScreen(
     if (state.showRecapDialog && recap != null) {
         RecapitulationConfirmDialog(
             recap = recap,
+            acknowledged = state.finalizationAcknowledged,
+            onAcknowledgedChanged = viewModel::onFinalizationAcknowledgedChanged,
             onDismiss = viewModel::onDismissRecap,
             onConfirm = { viewModel.onConfirmSubmit(onCommitted = { onNavigateBack?.invoke() }) }
         )
@@ -999,37 +1014,19 @@ private fun CandidateConfirmRow(candidate: MatchCandidate, highlightColor: Color
 @Composable
 private fun RecapitulationConfirmDialog(
     recap: ObservationRecap,
+    acknowledged: Boolean,
+    onAcknowledgedChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Konfirmasi Submit Final", style = MaterialTheme.typography.titleLarge) },
+        title = { Text("Konfirmasi Finalisasi", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
-                    color = CautionAmberContainer,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Rounded.Lock, contentDescription = null, tint = CautionAmber, modifier = Modifier.size(18.dp))
-                        Text(
-                            text = "Setelah disubmit, data langsung dikunci dan tidak dapat diubah atau dihapus lagi.",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
                 RecapKeyValue("Profesi", recap.professionLabel)
                 RecapKeyValue("Nama", recap.nameLabel)
                 if (recap.notes.isNotBlank()) RecapKeyValue("Catatan", recap.notes)
@@ -1072,11 +1069,43 @@ private fun RecapitulationConfirmDialog(
                         }
                     }
                 }
+
+                HorizontalDivider()
+                // Mandatory warning acknowledgement checkbox to prevent accidental finalization
+                Surface(
+                    color = CautionAmberContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, CautionAmber.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onAcknowledgedChanged(!acknowledged) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Checkbox(
+                            checked = acknowledged,
+                            onCheckedChange = onAcknowledgedChanged
+                        )
+                        Text(
+                            text = "Peringatan: Saya sudah memeriksa data ini dan memahami setelah difinalisasi data TIDAK BISA diubah atau dihapus lagi.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Ya, Submit & Kunci")
+            Button(
+                onClick = onConfirm,
+                enabled = acknowledged,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Finalisasi & Kunci")
             }
         },
         dismissButton = {

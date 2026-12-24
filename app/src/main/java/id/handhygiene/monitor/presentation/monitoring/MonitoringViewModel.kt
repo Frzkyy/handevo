@@ -86,6 +86,7 @@ data class MonitoringUiState(
     val isSaving: Boolean = false,
     val isSavingDraft: Boolean = false,
     val showRecapDialog: Boolean = false,
+    val finalizationAcknowledged: Boolean = false,
     val recap: ObservationRecap? = null,
     val lastSavedSummary: String? = null,
     val lastDraftMessage: String? = null,
@@ -474,7 +475,7 @@ class MonitoringViewModel(
                         _uiState.update {
                             it.copy(
                                 isSavingDraft = false,
-                                lastDraftMessage = "Draft diperbarui (${saved.filledMomentsCount}/5 momen terisi). Belum dihitung di Beranda/Laporan."
+                                lastDraftMessage = "Data sementara diperbarui (${saved.filledMomentsCount}/5 momen terisi). Belum dihitung di Beranda/Laporan."
                             )
                         }
                         onDraftSaved()
@@ -483,7 +484,7 @@ class MonitoringViewModel(
                         _uiState.update { prev ->
                             MonitoringUiState(
                                 todayObservationCount = prev.todayObservationCount,
-                                lastDraftMessage = "Draft tersimpan (${saved.filledMomentsCount}/5 momen terisi). Lanjutkan dari tab Riwayat sebelum di-Submit.",
+                                lastDraftMessage = "Tersimpan sementara (${saved.filledMomentsCount}/5 momen terisi). Lanjutkan & edit dari tab Riwayat sebelum di-Finalisasi.",
                                 activeZoneId = prev.activeZoneId,
                                 availablePersonnel = prev.availablePersonnel
                             )
@@ -574,6 +575,7 @@ class MonitoringViewModel(
                 validationErrors = emptyList(),
                 errorMessage = null,
                 showRecapDialog = true,
+                finalizationAcknowledged = false,
                 recap = ObservationRecap(
                     professionLabel = profLabel,
                     nameLabel = nameLabel,
@@ -586,14 +588,18 @@ class MonitoringViewModel(
         }
     }
 
-    fun onDismissRecap() {
-        _uiState.update { it.copy(showRecapDialog = false) }
+    fun onFinalizationAcknowledgedChanged(checked: Boolean) {
+        _uiState.update { it.copy(finalizationAcknowledged = checked) }
     }
 
-    /** Final Commit / Submit: atomically saves immutable observation records and removes draft if present. */
+    fun onDismissRecap() {
+        _uiState.update { it.copy(showRecapDialog = false, finalizationAcknowledged = false) }
+    }
+
+    /** Final Commit / Finalisasi: requires explicit warning checkbox acknowledgement. */
     fun onConfirmSubmit(onCommitted: () -> Unit = {}) {
         val state = _uiState.value
-        if (state.isSaving || state.isSavingDraft) return
+        if (state.isSaving || state.isSavingDraft || !state.finalizationAcknowledged) return
         val profession = state.profession ?: return
 
         val (personnelId, createNewName, aliasToConfirm, observedNameInput) = when (val sel = state.nameSelection) {
@@ -635,7 +641,14 @@ class MonitoringViewModel(
             notes = state.notes
         )
 
-        _uiState.update { it.copy(isSaving = true, showRecapDialog = false, errorMessage = null) }
+        _uiState.update {
+            it.copy(
+                isSaving = true,
+                showRecapDialog = false,
+                finalizationAcknowledged = false,
+                errorMessage = null
+            )
+        }
 
         viewModelScope.launch {
             val result = runCatching {
@@ -654,7 +667,7 @@ class MonitoringViewModel(
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            lastSavedSummary = "Evaluasi disubmit (terkunci): $statusText."
+                            lastSavedSummary = "Evaluasi difinalisasi (terkunci): $statusText."
                         )
                     }
                     onCommitted()
@@ -662,7 +675,7 @@ class MonitoringViewModel(
                     _uiState.update { prev ->
                         MonitoringUiState(
                             todayObservationCount = prev.todayObservationCount,
-                            lastSavedSummary = "Evaluasi disubmit (terkunci & final): $statusText.",
+                            lastSavedSummary = "Evaluasi difinalisasi (terkunci & permanen): $statusText.",
                             activeZoneId = prev.activeZoneId,
                             availablePersonnel = prev.availablePersonnel
                         )
@@ -672,7 +685,7 @@ class MonitoringViewModel(
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        errorMessage = err.message ?: "Submit gagal. Tidak ada data yang berubah."
+                        errorMessage = err.message ?: "Finalisasi gagal. Tidak ada data yang berubah."
                     )
                 }
             }

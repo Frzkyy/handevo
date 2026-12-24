@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Versi:</strong> 2.1.0 &nbsp;|&nbsp;
+  <strong>Versi:</strong> 2.3.0 &nbsp;|&nbsp;
   <strong>Platform:</strong> Android 8.0+ (API 26–35) &nbsp;|&nbsp;
   <strong>Mode:</strong> 100% Offline
 </p>
@@ -26,15 +26,15 @@
 
 | Atribut | Detail |
 |---|---|
-| **File APK** | [`releases/Handevo-v2.1.0.apk`](releases/Handevo-v2.1.0.apk) |
-| **Versi** | `2.1.0` (`versionCode: 7`) |
-| **Ukuran File** | `17.86 MB` (`18,726,450` bytes) |
+| **File APK** | [`releases/Handevo-v2.3.0.apk`](releases/Handevo-v2.3.0.apk) |
+| **Versi** | `2.3.0` (`versionCode: 9`) |
+| **Ukuran File** | `17.91 MB` (`18,776,098` bytes) |
 | **Package ID** | `id.handhygiene.monitor` |
-| **SHA-256** | `5BD022C203BBFF52CBC5335D665340C86859B9C7B1F71C11DA89CB96CC68F9C1` |
+| **SHA-256** | `C72FC6790722B4CC80959B1AB1776C64400E3C4951024FBA2CBE469EC05C60F6` |
 
 ### Cara Install di Android
-1. Unduh file [`Handevo-v2.1.0.apk`](releases/Handevo-v2.1.0.apk) ke perangkat Android.
-2. Buka **File Manager** → temukan file `Handevo-v2.1.0.apk` → ketuk untuk menginstal.
+1. Unduh file [`Handevo-v2.3.0.apk`](releases/Handevo-v2.3.0.apk) ke perangkat Android.
+2. Buka **File Manager** → temukan file `Handevo-v2.3.0.apk` → ketuk untuk menginstal.
 3. Jika diminta izin **Instal aplikasi tidak dikenal**, aktifkan lalu lanjutkan instalasi.
 4. Jika memperbarui dari versi sebelumnya (`1.x`), data lama tetap tersimpan aman (migrasi database non-destruktif).
 
@@ -73,17 +73,19 @@
      - **M4** (*Setelah kontak pasien*): `Handwash` / `Handrub` / `Tidak`
      - **M5** (*Setelah kontak lingkungan pasien*): `Handwash` / `Handrub` / `Tidak`
   4. Tambahkan **Catatan** (opsional, tanpa data pribadi pasien).
-  - Sebelum disimpan, muncul **Dialog Konfirmasi Rekapitulasi** untuk mencegah salah tekan.
+  - **`Simpan Sementara` (tombol besar):** menyimpan progres sebagian ke tab **Riwayat** (tanpa auto-save) untuk diedit lagi nanti; **belum dihitung** di Beranda maupun Laporan.
+  - **`Finalisasi` (tombol kecil):** memvalidasi seluruh 5 momen (+ sarung tangan M3 & jenis `Profesi Lainnya`), menampilkan dialog konfirmasi beserta **checkbox peringatan wajib dicentang**, lalu mengunci data secara permanen.
   - **Aturan Kepatuhan:** suatu momen dinilai **Patuh** jika tidak memilih `Tidak` (`Handwash` atau `Handrub`), dan khusus **M3** wajib memakai **`Sarung tangan`**. Evaluasi keseluruhan dinyatakan **Patuh** jika seluruh `5/5` momen patuh.
 - **Manajemen Tenaga Kesehatan (`Tenkes`)**
   - Tambah, ubah, cari, filter profesi (`Dokter`, `Perawat`, `Profesi Lainnya` dengan keterangan wajib), nonaktifkan, dan aktifkan kembali tenaga kesehatan tanpa menghapus riwayat observasi.
 - **Riwayat Harian**
   - Navigasi antar tanggal dengan pemilih kalender — pergantian hari tidak menghapus data.
-  - Edit observasi tanpa duplikasi & hapus aman dengan konfirmasi + **Urungkan (Undo)**.
-- **Laporan & Ekspor Excel (`.xlsx`)**
-  - Menampilkan pratinjau metrik, **Diagram Batang & Trend** (sama seperti Beranda), serta rekap per profesi beserta **rincian `Profesi Lainnya`** (mis. `Apoteker`, `CS`, `Labor`) langsung di tab **Laporan**.
-  - Mengekspor 5 lembar kerja terformat: *Ringkasan* (termasuk tabel rincian `Profesi Lainnya`), *Detail Observasi*, *Rekap Tenaga Kesehatan*, *Rekap Five Moments*, dan *Metode dan Sarung Tangan*.
-  - Menggunakan aturan kalkulasi yang sama persis dengan Beranda, dengan validasi arsip sebelum file dinyatakan berhasil disimpan.
+  - Catatan **`Simpan Sementara`** ditandai badge peringatan (`SEMENTARA • X/5`), dapat dilanjutkan dengan form yang sama seperti tab **Catat**, atau dihapus.
+  - Catatan yang sudah **`Finalisasi`** berstatus **Terkunci** (tidak dapat diubah atau dihapus).
+- **Laporan & Ekspor Excel (`.xlsx` Anonim + Grafik Asli Excel)**
+  - Menampilkan pratinjau metrik ringkas di aplikasi (tanpa chart di layar Laporan agar ringan & fokus).
+  - Mengekspor **6 lembar kerja** terformat & **anonim** (tanpa nama tenaga kesehatan maupun nama pengamat — hanya profesi/pekerjaan): *Ringkasan* (termasuk rincian `Profesi Lainnya`), *Detail Observasi*, *Rekap Profesi*, *Rekap Five Moments*, *Metode dan Sarung Tangan*, dan **`Grafik`** (3 chart asli OOXML Excel: *Diagram Batang Total*, *Diagram Batang 5 Momen WHO*, dan *Trend Kepatuhan (%)*).
+  - Menggunakan aturan kalkulasi yang sama persis dengan Beranda, dengan validasi arsip ZIP/XML sebelum file dinyatakan berhasil disimpan.
 - **Pengaturan & Cadangan Data**
   - Identitas laporan opsional (nama rumah sakit, unit/ruangan, nama pengamat) dan zona waktu.
   - **Backup & Restore JSON** dengan checksum **SHA-256** (pemulihan bersifat *merge* non-destruktif) serta indikator status kesehatan database (`WAL` aktif).
@@ -93,8 +95,8 @@
 ## Cara Menggunakan Aplikasi
 
 1. Buka tab **Tenkes** untuk menambahkan daftar tenaga kesehatan (opsional — observasi tetap bisa dicatat tanpa nama).
-2. Buka tab **Catat**, lengkapi langkah 1–4 (termasuk pilihan `Handwash` / `Handrub` / `Tidak` di tiap momen WHO serta status sarung tangan pada poin 3), lalu ketuk **Tinjau & Simpan Observasi**.
-3. Periksa ulang ringkasan di dialog konfirmasi, lalu ketuk **Konfirmasi & Simpan**.
+2. Buka tab **Catat**, isi langkah 1–4. Tekan **`Simpan Sementara`** bila ingin melanjutkan nanti, atau tekan **`Finalisasi`** bila semua 5 momen sudah lengkap.
+3. Bila disimpan sementara, buka tab **Riwayat** untuk melanjutkan/mengubah data hingga siap difinalisasi (centang peringatan konfirmasi untuk mengunci data).
 4. Pantau hasil dan tren kepatuhan di tab **Beranda** (pilih filter periode atau tab profesi sesuai kebutuhan).
 5. Tinjau, ubah, atau hapus catatan per tanggal melalui tab **Riwayat**.
 6. Ekspor laporan **`.xlsx`** melalui tab **Laporan** untuk disimpan atau dibagikan.
@@ -155,6 +157,18 @@ Output build:
 ---
 
 ## Riwayat Versi
+
+### `v2.3.0` (`versionCode: 9`)
+- Mengganti nama & hierarki tombol tab **Catat**: **`Simpan Sementara`** dibuat besar (utama, aman agar tidak salah tekan) dan **`Finalisasi`** dibuat kecil (sekunder).
+- Menambahkan **checkbox peringatan wajib** pada dialog konfirmasi **Finalisasi** — tombol **`Finalisasi & Kunci`** baru aktif setelah user mencentang persetujuan.
+- Menghapus chart dari layar **Laporan** di aplikasi dan menambahkan **3 grafik asli Excel (OOXML native charts)** pada sheet ke-6 **`Grafik`** di file `.xlsx`: *Diagram Batang Kepatuhan Total*, *Diagram Batang 5 Momen WHO*, dan *Trend Kepatuhan (%)*.
+- Memperbarui penamaan status di tab **Riwayat** (*Simpan Sementara* / *Sudah Difinalisasi*).
+- Seluruh **28/28 unit test lulus** (termasuk validasi XML 6 sheet dan 3 file chart Excel).
+
+### `v2.2.0` (`versionCode: 8`)
+- Menambahkan alur **Draft / Commit** dengan tabel terpisah `draft_evaluations` (Room schema v3, migrasi non-destruktif `2 → 3`): draft tidak dihitung di Beranda/Laporan, dapat dilanjutkan dari Riwayat, dan data yang sudah difinalisasi bersifat terkunci.
+- Menjadikan laporan Excel **anonim** (menghapus nama tenaga kesehatan & nama pengamat; Sheet 3 menjadi `Rekap Profesi`).
+- Menambahkan tombol kecil **`Debug mode`** berpassword di bagian bawah **Pengaturan** untuk reset seluruh data lokal.
 
 ### `v2.1.0` (`versionCode: 7`)
 - **Beranda:** Menghapus chart *Handrub/Sabun* dan *Sarung Tangan*, serta mengganti seluruh diagram pie menjadi **Diagram Batang vertikal** (label variabel di bawah tiap batang) berdampingan dengan **Trend Chart**.

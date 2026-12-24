@@ -131,7 +131,7 @@ fun HistoryScreen(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        val draftSuffix = if (state.draftCount > 0) "  •  ${state.draftCount} draft belum disubmit" else ""
+                        val draftSuffix = if (state.draftCount > 0) "  •  ${state.draftCount} simpan sementara" else ""
                         Text(
                             text = "${state.totalCount} final • ${state.compliantCount} patuh • ${state.nonCompliantCount} tidak patuh$draftSuffix",
                             style = MaterialTheme.typography.bodyMedium,
@@ -154,7 +154,7 @@ fun HistoryScreen(
                             ) {
                                 Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = CautionAmber, modifier = Modifier.size(18.dp))
                                 Text(
-                                    text = "Ada ${state.draftCount} catatan BELUM DISUBMIT. Tidak dihitung di Beranda/Laporan sampai di-Submit.",
+                                    text = "Ada ${state.draftCount} data SIMPAN SEMENTARA. Belum dihitung di Beranda/Laporan sampai difinalisasi.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -210,7 +210,7 @@ fun HistoryScreen(
                         if (state.drafts.isNotEmpty()) {
                             item(key = "header_drafts") {
                                 Text(
-                                    text = "Belum Disubmit (Draft)",
+                                    text = "Simpan Sementara (Dapat Diedit)",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = CautionAmber
                                 )
@@ -228,7 +228,7 @@ fun HistoryScreen(
                         if (state.committedSessions.isNotEmpty()) {
                             item(key = "header_final") {
                                 Text(
-                                    text = "Sudah Disubmit (Final & Terkunci)",
+                                    text = "Sudah Difinalisasi (Terkunci)",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = if (state.drafts.isNotEmpty()) 8.dp else 0.dp)
@@ -258,8 +258,8 @@ fun HistoryScreen(
     state.deleteDraftTarget?.let {
         AlertDialog(
             onDismissRequest = viewModel::onDismissDeleteDraft,
-            title = { Text("Hapus draft ini?") },
-            text = { Text("Draft yang belum disubmit akan dihapus permanen. Data final yang sudah disubmit tidak terpengaruh.") },
+            title = { Text("Hapus simpan sementara ini?") },
+            text = { Text("Data sementara yang belum difinalisasi akan dihapus permanen. Data yang sudah difinalisasi tidak terpengaruh.") },
             confirmButton = {
                 Button(
                     onClick = viewModel::onConfirmDeleteDraft,
@@ -318,7 +318,7 @@ private fun DraftHistoryCard(
                     ) {
                         Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = CautionAmber, modifier = Modifier.size(15.dp))
                         Text(
-                            text = "BELUM DISUBMIT • ${draft.filledMomentsCount}/5",
+                            text = "SEMENTARA • ${draft.filledMomentsCount}/5",
                             style = MaterialTheme.typography.labelMedium,
                             color = CautionAmber,
                             fontWeight = FontWeight.Bold
@@ -338,7 +338,7 @@ private fun DraftHistoryCard(
                 ) {
                     Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Lanjutkan & Submit", maxLines = 1)
+                    Text("Edit / Finalisasi", maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = onDelete,

@@ -152,6 +152,21 @@ class XlsxWorkbookWriterTest {
                 assertTrue("Summary must NOT contain observer name", !summaryXml.contains("Pengamat A"))
                 assertTrue("Summary must break down Profesi Lainnya", summaryXml.contains("RINCIAN PROFESI LAINNYA"))
                 assertTrue("Summary must include CS sub-profession", summaryXml.contains(">CS<"))
+
+                // Verify native Excel OOXML charts exist and use valid `$` cell references
+                val chart1 = zip.getInputStream(zip.getEntry("xl/charts/chart1.xml"))
+                    .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                assertTrue("chart1 must reference Grafik!\$A\$6:\$A\$7", chart1.contains("Grafik!\$A\$6:\$A\$7"))
+                assertTrue("chart1 must not contain escaped backslash", !chart1.contains("\\\$"))
+
+                val chart2 = zip.getInputStream(zip.getEntry("xl/charts/chart2.xml"))
+                    .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                assertTrue("chart2 must reference Grafik!\$A\$11:\$A\$15", chart2.contains("Grafik!\$A\$11:\$A\$15"))
+
+                val chart3 = zip.getInputStream(zip.getEntry("xl/charts/chart3.xml"))
+                    .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                assertTrue("chart3 must reference Trend Kepatuhan", chart3.contains("Trend Kepatuhan"))
+                assertTrue("chart3 must not contain escaped backslash", !chart3.contains("\\\$"))
             }
         } finally {
             temp.delete()

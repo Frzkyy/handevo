@@ -215,12 +215,13 @@
     <string name="reports_title">Laporan Excel (.xlsx)</string>
     <string name="reports_subtitle">Pilih periode laporan untuk melihat ringkasan dan menyimpan berkas Excel.</string>
     <string name="reports_preview_title">Pratinjau Isi Laporan</string>
-    <string name="reports_sheets_title">Isi 5 lembar kerja:</string>
+    <string name="reports_sheets_title">Isi 6 lembar kerja (termasuk Grafik Excel):</string>
     <string name="reports_sheet_1">1. Ringkasan (KPI, 5 Momen, Profesi &amp; rincian Profesi Lainnya)</string>
     <string name="reports_sheet_2">2. Detail Observasi (anonim — hanya profesi/pekerjaan)</string>
     <string name="reports_sheet_3">3. Rekap Profesi (anonim — termasuk rincian Profesi Lainnya)</string>
     <string name="reports_sheet_4">4. Rekap Five Moments</string>
     <string name="reports_sheet_5">5. Metode dan Sarung Tangan (rincian teknis)</string>
+    <string name="reports_sheet_6">6. Grafik (Diagram Batang Total, Batang 5 Momen, Trend Kepatuhan)</string>
     <string name="reports_save_button">Simpan File Excel (.xlsx)</string>
     <string name="reports_share_button">Bagikan File Excel</string>
     <string name="reports_exporting">Menyiapkan dan memvalidasi file Excel…</string>

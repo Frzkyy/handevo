@@ -31,7 +31,8 @@ object XlsxWorkbookWriter {
         "Detail Observasi",
         "Rekap Profesi",
         "Rekap Five Moments",
-        "Metode dan Sarung Tangan"
+        "Metode dan Sarung Tangan",
+        "Grafik"
     )
 
     // Style indices matching xl/styles.xml below
@@ -78,6 +79,18 @@ object XlsxWorkbookWriter {
         writeEntry(zip, "xl/worksheets/sheet3.xml", buildPersonnelSheet(data))
         writeEntry(zip, "xl/worksheets/sheet4.xml", buildMomentsSheet(data))
         writeEntry(zip, "xl/worksheets/sheet5.xml", buildMethodGloveSheet(data))
+        val trendRows = data.report.trends.ifEmpty {
+            listOf(id.handhygiene.monitor.domain.calculator.TrendPoint("-", 0, 0))
+        }
+        val trendStartRow = 19
+        val trendEndRow = trendStartRow + trendRows.size - 1
+        writeEntry(zip, "xl/worksheets/sheet6.xml", buildChartsDataSheet(data, trendRows))
+        writeEntry(zip, "xl/worksheets/_rels/sheet6.xml.rels", sheet6RelsXml())
+        writeEntry(zip, "xl/drawings/drawing1.xml", drawing1Xml(chartStartRow = trendEndRow + 2))
+        writeEntry(zip, "xl/drawings/_rels/drawing1.xml.rels", drawing1RelsXml())
+        writeEntry(zip, "xl/charts/chart1.xml", totalBarChartXml(data))
+        writeEntry(zip, "xl/charts/chart2.xml", momentsBarChartXml(data))
+        writeEntry(zip, "xl/charts/chart3.xml", trendLineChartXml(trendRows, trendStartRow, trendEndRow))
         zip.finish()
         zip.flush()
     }
@@ -106,7 +119,14 @@ object XlsxWorkbookWriter {
                     "xl/worksheets/sheet2.xml",
                     "xl/worksheets/sheet3.xml",
                     "xl/worksheets/sheet4.xml",
-                    "xl/worksheets/sheet5.xml"
+                    "xl/worksheets/sheet5.xml",
+                    "xl/worksheets/sheet6.xml",
+                    "xl/worksheets/_rels/sheet6.xml.rels",
+                    "xl/drawings/drawing1.xml",
+                    "xl/drawings/_rels/drawing1.xml.rels",
+                    "xl/charts/chart1.xml",
+                    "xl/charts/chart2.xml",
+                    "xl/charts/chart3.xml"
                 )
                 if (requiredEntries.any { zip.getEntry(it) == null }) return false
                 val wbXml = zip.getInputStream(zip.getEntry("xl/workbook.xml"))
@@ -350,7 +370,6 @@ object XlsxWorkbookWriter {
         return sheet.toXml(landscape = true, fitToWidth = 1)
     }
 
-    // -------------------------------------------------------------------------
     // Sheet 2 — Detail Observasi (Anonim — hanya profesi/pekerjaan, tanpa nama)
     // -------------------------------------------------------------------------
     private fun buildDetailSheet(data: WorkbookData): String {
@@ -635,6 +654,279 @@ object XlsxWorkbookWriter {
     }
 
     // -------------------------------------------------------------------------
+    // Sheet 6 — Grafik (Native OOXML Bar Charts + Trend Line Chart)
+    // -------------------------------------------------------------------------
+    private fun buildChartsDataSheet(
+        data: WorkbookData,
+        trendRows: List<id.handhygiene.monitor.domain.calculator.TrendPoint>
+    ): String {
+        val widths = listOf(28.0, 16.0, 16.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0)
+        val sheet = SheetBuilder(colWidths = widths)
+        // Row 1
+        sheet.addRow(listOf(str("GRAFIK KEPATUHAN KEBERSIHAN TANGAN — HANDEVO", STYLE_TITLE)), height = 26.0, mergeToCol = 6)
+        // Row 2
+        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Grafik Excel otomatis dari data di bawah", STYLE_SUBTITLE)), height = 19.0, mergeToCol = 6)
+        // Row 3
+        sheet.addBlankRow()
+        // Row 4
+        sheet.addRow(listOf(str("A. DATA KEPATUHAN TOTAL", STYLE_SECTION)), height = 21.0, mergeToCol = 3)
+        // Row 5
+        sheet.addRow(listOf(str("Status", STYLE_TABLE_HEADER), str("Jumlah", STYLE_TABLE_HEADER)), height = 20.0)
+        // Row 6 (A6:B6)
+        sheet.addRow(listOf(str("Patuh", STYLE_TEXT), num(data.report.overall.compliant.toDouble(), STYLE_INT)), height = 19.0)
+        // Row 7 (A7:B7)
+        sheet.addRow(listOf(str("Tidak Patuh", STYLE_TEXT_ALT), num(data.report.overall.nonCompliant.toDouble(), STYLE_INT_ALT)), height = 19.0)
+        // Row 8
+        sheet.addBlankRow()
+        // Row 9
+        sheet.addRow(listOf(str("B. DATA 5 MOMEN WHO", STYLE_SECTION)), height = 21.0, mergeToCol = 3)
+        // Row 10
+        sheet.addRow(
+            listOf(
+                str("Momen", STYLE_TABLE_HEADER),
+                str("Patuh", STYLE_TABLE_HEADER),
+                str("Total", STYLE_TABLE_HEADER)
+            ),
+            height = 20.0
+        )
+        // Rows 11..15 (A11:C15)
+        data.report.byMoment.forEachIndexed { idx, mc ->
+            val alt = idx % 2 == 1
+            sheet.addRow(
+                listOf(
+                    str(mc.moment.shortLabel, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                    num(mc.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num(mc.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT)
+                ),
+                height = 19.0
+            )
+        }
+        // Row 16
+        sheet.addBlankRow()
+        // Row 17
+        sheet.addRow(listOf(str("C. DATA TREN KEPATUHAN (%)", STYLE_SECTION)), height = 21.0, mergeToCol = 3)
+        // Row 18
+        sheet.addRow(listOf(str("Periode", STYLE_TABLE_HEADER), str("Kepatuhan (%)", STYLE_TABLE_HEADER)), height = 20.0)
+        // Rows 19..(18+N)
+        trendRows.forEachIndexed { idx, pt ->
+            val alt = idx % 2 == 1
+            val rateFraction = (pt.complianceRatePercent ?: 0.0) / 100.0
+            sheet.addRow(
+                listOf(
+                    str(pt.label, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                    num(rateFraction, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT)
+                ),
+                height = 19.0
+            )
+        }
+
+        return sheet.toXml(
+            landscape = true,
+            fitToWidth = 1,
+            drawingRelId = "rId1"
+        )
+    }
+
+    private fun sheet6RelsXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>
+</Relationships>"""
+
+    private fun drawing1RelsXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart2.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart3.xml"/>
+</Relationships>"""
+
+    private fun drawing1Xml(chartStartRow: Int): String {
+        val r0 = (chartStartRow - 1).coerceAtLeast(1)
+        val r1 = r0 + 15
+        val r2 = r1 + 2
+        val r3 = r2 + 16
+        return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+          xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+          xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">
+  <xdr:twoCellAnchor>
+    <xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:graphicFrame macro="">
+      <xdr:nvGraphicFramePr>
+        <xdr:cNvPr id="2" name="Batang Kepatuhan Total"/>
+        <xdr:cNvGraphicFramePr/>
+      </xdr:nvGraphicFramePr>
+      <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
+      <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">
+        <c:chart r:id="rId1"/>
+      </a:graphicData></a:graphic>
+    </xdr:graphicFrame>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>
+  <xdr:twoCellAnchor>
+    <xdr:from><xdr:col>5</xdr:col><xdr:colOff>120000</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:graphicFrame macro="">
+      <xdr:nvGraphicFramePr>
+        <xdr:cNvPr id="3" name="Batang 5 Momen WHO"/>
+        <xdr:cNvGraphicFramePr/>
+      </xdr:nvGraphicFramePr>
+      <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
+      <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">
+        <c:chart r:id="rId2"/>
+      </a:graphicData></a:graphic>
+    </xdr:graphicFrame>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>
+  <xdr:twoCellAnchor>
+    <xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r3</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:graphicFrame macro="">
+      <xdr:nvGraphicFramePr>
+        <xdr:cNvPr id="4" name="Trend Kepatuhan"/>
+        <xdr:cNvGraphicFramePr/>
+      </xdr:nvGraphicFramePr>
+      <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
+      <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">
+        <c:chart r:id="rId3"/>
+      </a:graphicData></a:graphic>
+    </xdr:graphicFrame>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>
+</xdr:wsDr>"""
+    }
+
+    private fun strCacheXml(values: List<String>): String = buildString {
+        append("""<c:strCache><c:ptCount val="${values.size}"/>""")
+        values.forEachIndexed { i, v ->
+            append("""<c:pt idx="$i"><c:v>${escapeXml(sanitizeXmlText(v))}</c:v></c:pt>""")
+        }
+        append("</c:strCache>")
+    }
+
+    private fun numCacheXml(values: List<Double>, formatCode: String = "0"): String = buildString {
+        append("""<c:numCache><c:formatCode>$formatCode</c:formatCode><c:ptCount val="${values.size}"/>""")
+        values.forEachIndexed { i, v ->
+            val safe = if (v.isFinite()) v else 0.0
+            append("""<c:pt idx="$i"><c:v>$safe</c:v></c:pt>""")
+        }
+        append("</c:numCache>")
+    }
+
+    private fun totalBarChartXml(data: WorkbookData): String {
+        val cats = listOf("Patuh", "Tidak Patuh")
+        val vals = listOf(data.report.overall.compliant.toDouble(), data.report.overall.nonCompliant.toDouble())
+        return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"
+              xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+              xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:chart>
+    <c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr b="1" sz="1200"/></a:pPr><a:r><a:t>Kepatuhan Total</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
+    <c:plotArea>
+      <c:layout/>
+      <c:barChart>
+        <c:barDir val="col"/>
+        <c:grouping val="clustered"/>
+        <c:varyColors val="1"/>
+        <c:ser>
+          <c:idx val="0"/><c:order val="0"/>
+          <c:tx><c:strRef><c:f>Grafik!${'$'}B${'$'}5</c:f>${strCacheXml(listOf("Jumlah"))}</c:strRef></c:tx>
+          <c:dPt><c:idx val="0"/><c:spPr><a:solidFill><a:srgbClr val="157347"/></a:solidFill></c:spPr></c:dPt>
+          <c:dPt><c:idx val="1"/><c:spPr><a:solidFill><a:srgbClr val="B91C1C"/></a:solidFill></c:spPr></c:dPt>
+          <c:cat><c:strRef><c:f>Grafik!${'$'}A${'$'}6:${'$'}A${'$'}7</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>Grafik!${'$'}B${'$'}6:${'$'}B${'$'}7</c:f>${numCacheXml(vals)}</c:numRef></c:val>
+        </c:ser>
+        <c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/></c:dLbls>
+        <c:axId val="1001"/><c:axId val="1002"/>
+      </c:barChart>
+      <c:catAx><c:axId val="1001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="1002"/><c:crosses val="autoZero"/></c:catAx>
+      <c:valAx><c:axId val="1002"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="#,##0" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="1001"/><c:crosses val="autoZero"/></c:valAx>
+    </c:plotArea>
+    <c:plotVisOnly val="1"/>
+  </c:chart>
+</c:chartSpace>"""
+    }
+
+    private fun momentsBarChartXml(data: WorkbookData): String {
+        val cats = data.report.byMoment.map { it.moment.shortLabel }
+        val patuhVals = data.report.byMoment.map { it.breakdown.compliant.toDouble() }
+        val totalVals = data.report.byMoment.map { it.breakdown.total.toDouble() }
+        return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"
+              xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+              xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:chart>
+    <c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr b="1" sz="1200"/></a:pPr><a:r><a:t>Kepatuhan 5 Momen WHO (Patuh vs Total)</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
+    <c:plotArea>
+      <c:layout/>
+      <c:barChart>
+        <c:barDir val="col"/>
+        <c:grouping val="clustered"/>
+        <c:ser>
+          <c:idx val="0"/><c:order val="0"/>
+          <c:tx><c:strRef><c:f>Grafik!${'$'}B${'$'}10</c:f>${strCacheXml(listOf("Patuh"))}</c:strRef></c:tx>
+          <c:spPr><a:solidFill><a:srgbClr val="0F6B6E"/></a:solidFill></c:spPr>
+          <c:cat><c:strRef><c:f>Grafik!${'$'}A${'$'}11:${'$'}A${'$'}15</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>Grafik!${'$'}B${'$'}11:${'$'}B${'$'}15</c:f>${numCacheXml(patuhVals)}</c:numRef></c:val>
+        </c:ser>
+        <c:ser>
+          <c:idx val="1"/><c:order val="1"/>
+          <c:tx><c:strRef><c:f>Grafik!${'$'}C${'$'}10</c:f>${strCacheXml(listOf("Total"))}</c:strRef></c:tx>
+          <c:spPr><a:solidFill><a:srgbClr val="94A3B8"/></a:solidFill></c:spPr>
+          <c:cat><c:strRef><c:f>Grafik!${'$'}A${'$'}11:${'$'}A${'$'}15</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>Grafik!${'$'}C${'$'}11:${'$'}C${'$'}15</c:f>${numCacheXml(totalVals)}</c:numRef></c:val>
+        </c:ser>
+        <c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/></c:dLbls>
+        <c:axId val="2001"/><c:axId val="2002"/>
+      </c:barChart>
+      <c:catAx><c:axId val="2001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="2002"/><c:crosses val="autoZero"/></c:catAx>
+      <c:valAx><c:axId val="2002"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="#,##0" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="2001"/><c:crosses val="autoZero"/></c:valAx>
+    </c:plotArea>
+    <c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>
+    <c:plotVisOnly val="1"/>
+  </c:chart>
+</c:chartSpace>"""
+    }
+
+    private fun trendLineChartXml(
+        trendRows: List<id.handhygiene.monitor.domain.calculator.TrendPoint>,
+        startRow: Int,
+        endRow: Int
+    ): String {
+        val cats = trendRows.map { it.label }
+        val vals = trendRows.map { (it.complianceRatePercent ?: 0.0) / 100.0 }
+        return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"
+              xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+              xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:chart>
+    <c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr b="1" sz="1200"/></a:pPr><a:r><a:t>Trend Kepatuhan (%)</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
+    <c:plotArea>
+      <c:layout/>
+      <c:lineChart>
+        <c:grouping val="standard"/>
+        <c:ser>
+          <c:idx val="0"/><c:order val="0"/>
+          <c:tx><c:strRef><c:f>Grafik!${'$'}B${'$'}18</c:f>${strCacheXml(listOf("Kepatuhan (%)"))}</c:strRef></c:tx>
+          <c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="0F6B6E"/></a:solidFill></a:ln></c:spPr>
+          <c:marker><c:symbol val="circle"/><c:size val="7"/></c:marker>
+          <c:cat><c:strRef><c:f>Grafik!${'$'}A${'$'}$startRow:${'$'}A${'$'}$endRow</c:f>${strCacheXml(cats)}</c:strRef></c:cat>
+          <c:val><c:numRef><c:f>Grafik!${'$'}B${'$'}$startRow:${'$'}B${'$'}$endRow</c:f>${numCacheXml(vals, "0.0%")}</c:numRef></c:val>
+        </c:ser>
+        <c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/></c:dLbls>
+        <c:smooth val="0"/>
+        <c:axId val="3001"/><c:axId val="3002"/>
+      </c:lineChart>
+      <c:catAx><c:axId val="3001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="3002"/><c:crosses val="autoZero"/></c:catAx>
+      <c:valAx><c:axId val="3002"/><c:scaling><c:orientation val="minMax"/><c:min val="0"/><c:max val="1"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="0%" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="3001"/><c:crosses val="autoZero"/></c:valAx>
+    </c:plotArea>
+    <c:plotVisOnly val="1"/>
+  </c:chart>
+</c:chartSpace>"""
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers & OOXML builders
     // -------------------------------------------------------------------------
     private fun estimateRowHeight(vararg texts: String): Double {
@@ -683,11 +975,15 @@ object XlsxWorkbookWriter {
             freezeTopRows: Int = 0,
             autoFilterRef: String? = null,
             landscape: Boolean = true,
-            fitToWidth: Int = 1
+            fitToWidth: Int = 1,
+            drawingRelId: String? = null
         ): String {
             val sb = StringBuilder(4096)
             sb.append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
-            sb.append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""")
+            val rNs = if (drawingRelId != null) {
+                """ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""""
+            } else ""
+            sb.append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"$rNs>""")
             sb.append("""<sheetViews><sheetView workbookViewId="0">""")
             if (freezeTopRows > 0) {
                 sb.append("""<pane ySplit="$freezeTopRows" topLeftCell="A${freezeTopRows + 1}" activePane="bottomLeft" state="frozen"/>""")
@@ -733,6 +1029,9 @@ object XlsxWorkbookWriter {
             sb.append("""<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.25" footer="0.25"/>""")
             val orientation = if (landscape) "landscape" else "portrait"
             sb.append("""<pageSetup orientation="$orientation" fitToWidth="$fitToWidth" fitToHeight="0"/>""")
+            if (drawingRelId != null) {
+                sb.append("""<drawing r:id="$drawingRelId"/>""")
+            }
             sb.append("</worksheet>")
             return sb.toString()
         }
@@ -786,6 +1085,11 @@ object XlsxWorkbookWriter {
   <Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/worksheets/sheet5.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/worksheets/sheet6.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>
+  <Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
+  <Override PartName="/xl/charts/chart2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
+  <Override PartName="/xl/charts/chart3.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>
 </Types>"""
 
     private fun rootRelsXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -810,7 +1114,8 @@ object XlsxWorkbookWriter {
   <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
   <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>
   <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet5.xml"/>
-  <Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet6.xml"/>
+  <Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>"""
 
     private fun stylesXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

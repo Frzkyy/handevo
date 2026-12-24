@@ -116,3 +116,12 @@ The following remain open for hospital/PPI validation before clinical production
   - Approved by: Repository owner (Said Fairuz Zacky).
   - Database migration impact: Room schema v2 → v3 adds `draft_evaluations` table and indices on `observed_at_epoch_ms` and `updated_at_epoch_ms`.
   - Test impact: Updated `XlsxWorkbookWriterTest` (asserts no personnel/observer names appear) and `BackupCodecTest` (draft round-trip).
+
+- Date: 2026-12-24
+  - Decision: UX polish & native Excel charts (`v2.3.0`, `versionCode: 9`):
+    - **Catat & Riwayat buttons:** Renamed to **`Simpan Sementara`** (larger primary button, safe default, editable in Riwayat using the exact same form) and **`Finalisasi`** (smaller secondary button).
+    - **Finalisasi safety warning:** Added mandatory acknowledgement checkbox inside the Finalisasi confirmation dialog; the confirm button stays disabled until explicitly checked.
+    - **Reports vs Excel charts:** Removed all charts from the in-app **Laporan** screen and added **3 native OOXML Excel charts** on a dedicated **`Grafik`** sheet inside the `.xlsx` export (*Kepatuhan Total* bar chart, *5 Momen WHO* clustered bar chart, and *Trend Kepatuhan (%)* line chart with cached values).
+  - Approved by: Repository owner (Said Fairuz Zacky).
+  - Database migration impact: None (remains Room schema v3).
+  - Test impact: Extended `XlsxWorkbookWriterTest` to validate all 6 sheets, native chart XML files, and cell reference syntax.
