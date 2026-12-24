@@ -11,6 +11,10 @@ enum class Profession(val code: String, val labelId: String) {
     STUDENT("STUDENT", "Mahasiswa (lama)"),
     OTHER("OTHER", "Profesi Lainnya");
 
+    /** Label tampilan: nama profesi lainnya (mis. "CS") menggantikan "Profesi Lainnya". */
+    fun displayLabel(detail: String?): String =
+        if (this == OTHER) detail?.trim()?.takeIf { it.isNotEmpty() } ?: labelId else labelId
+
     companion object {
         /** Active selectable professions (Mahasiswa removed per business rule update). */
         val activeEntries: List<Profession> = listOf(DOCTOR, NURSE, OTHER)
@@ -22,11 +26,11 @@ enum class Profession(val code: String, val labelId: String) {
 }
 
 enum class WhoMoment(val code: String, val number: Int, val labelId: String, val shortLabel: String) {
-    BEFORE_PATIENT_CONTACT("BEFORE_PATIENT_CONTACT", 1, "Sebelum kontak pasien", "M1"),
-    BEFORE_CLEAN_ASEPTIC_PROCEDURE("BEFORE_CLEAN_ASEPTIC_PROCEDURE", 2, "Sebelum tindakan aseptik", "M2"),
-    AFTER_BODY_FLUID_EXPOSURE_RISK("AFTER_BODY_FLUID_EXPOSURE_RISK", 3, "Setelah risiko cairan tubuh", "M3"),
-    AFTER_PATIENT_CONTACT("AFTER_PATIENT_CONTACT", 4, "Setelah kontak pasien", "M4"),
-    AFTER_PATIENT_SURROUNDINGS("AFTER_PATIENT_SURROUNDINGS", 5, "Setelah kontak lingkungan pasien", "M5");
+    BEFORE_PATIENT_CONTACT("BEFORE_PATIENT_CONTACT", 1, "Sebelum kontak dengan pasien", "M1"),
+    BEFORE_CLEAN_ASEPTIC_PROCEDURE("BEFORE_CLEAN_ASEPTIC_PROCEDURE", 2, "Sebelum melakukan tindakan aseptik", "M2"),
+    AFTER_BODY_FLUID_EXPOSURE_RISK("AFTER_BODY_FLUID_EXPOSURE_RISK", 3, "Setelah kontak dengan cairan tubuh pasien", "M3"),
+    AFTER_PATIENT_CONTACT("AFTER_PATIENT_CONTACT", 4, "Setelah kontak dengan pasien", "M4"),
+    AFTER_PATIENT_SURROUNDINGS("AFTER_PATIENT_SURROUNDINGS", 5, "Setelah kontak dengan lingkungan pasien", "M5");
 
     val requiresGloves: Boolean
         get() = this == AFTER_BODY_FLUID_EXPOSURE_RISK

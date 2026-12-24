@@ -341,7 +341,7 @@ object XlsxWorkbookWriter {
             val alt = idx % 2 == 1
             sheet.addRow(
                 listOf(
-                    str(row.profession.labelId, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                    str(row.label, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
                     num(row.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
                     num(row.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
                     num(row.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
@@ -351,35 +351,6 @@ object XlsxWorkbookWriter {
             )
         }
         sheet.addBlankRow()
-
-        // Detailed breakdown of Profesi Lainnya (Apoteker, CS, Labor, etc.)
-        if (data.report.otherProfessionDetails.isNotEmpty()) {
-            sheet.addRow(listOf(str("RINCIAN PROFESI LAINNYA", STYLE_SECTION)), height = 22.0, mergeToCol = 5)
-            sheet.addRow(
-                listOf(
-                    str("Jenis Profesi Lainnya", STYLE_TABLE_HEADER),
-                    str("Total Tenkes", STYLE_TABLE_HEADER),
-                    str("Patuh", STYLE_TABLE_HEADER),
-                    str("Tidak Patuh", STYLE_TABLE_HEADER),
-                    str("Kepatuhan (%)", STYLE_TABLE_HEADER)
-                ),
-                height = 22.0
-            )
-            data.report.otherProfessionDetails.forEachIndexed { idx, detail ->
-                val alt = idx % 2 == 1
-                sheet.addRow(
-                    listOf(
-                        str(detail.detailLabel, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
-                        num(detail.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                        num(detail.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                        num(detail.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                        pctOrDash(detail.breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
-                    ),
-                    height = 19.0
-                )
-            }
-            sheet.addBlankRow()
-        }
 
         // Recapitulation per room (Ruangan)
         sheet.addRow(listOf(str("REKAPITULASI PER RUANGAN", STYLE_SECTION)), height = 22.0, mergeToCol = 5)
@@ -497,7 +468,7 @@ object XlsxWorkbookWriter {
         sheet.addBlankRow()
         sheet.addRow(
             listOf(
-                str("Catatan: Laporan bersifat anonim (tidak memuat nama tenaga kesehatan maupun data pasien, hanya profesi/pekerjaan). Kepatuhan = tidak ada pilihan [Tidak] pada 5 Momen WHO dan poin 3 (Setelah risiko cairan tubuh) wajib memakai sarung tangan.", STYLE_NOTE)
+                str("Catatan: Laporan bersifat anonim (tidak memuat nama tenaga kesehatan maupun data pasien, hanya profesi/pekerjaan). Kepatuhan = tidak ada pilihan [Tidak] pada 5 Momen WHO dan poin 3 (Setelah kontak dengan cairan tubuh pasien) wajib memakai sarung tangan.", STYLE_NOTE)
             ),
             height = 26.0,
             mergeToCol = 5
@@ -539,11 +510,7 @@ object XlsxWorkbookWriter {
             val obs = row.observation
             val roomText = obs.room?.trim()?.takeIf { it.isNotEmpty() }
                 ?: id.handhygiene.monitor.domain.calculator.EvaluationSession.UNASSIGNED_ROOM_LABEL
-            val profText = if (!obs.professionDetail.isNullOrBlank()) {
-                "${obs.profession.labelId} (${obs.professionDetail})"
-            } else {
-                obs.profession.labelId
-            }
+            val profText = obs.profession.displayLabel(obs.professionDetail)
             val methodText = when (obs.method) {
                 HandHygieneMethod.ALCOHOL_BASED_HANDRUB -> "Handrub"
                 HandHygieneMethod.SOAP_AND_WATER -> "Handwash"
@@ -606,10 +573,7 @@ object XlsxWorkbookWriter {
 
         val rowsToRender = buildList {
             data.report.byProfession.forEach { p ->
-                add(p.profession.labelId to p.breakdown)
-            }
-            data.report.otherProfessionDetails.forEach { d ->
-                add("Profesi Lainnya — ${d.detailLabel}" to d.breakdown)
+                add(p.label to p.breakdown)
             }
         }
 
@@ -1012,7 +976,7 @@ object XlsxWorkbookWriter {
             val alt = idx % 2 == 1
             sheet.addRow(
                 listOf(
-                    str(pc.profession.labelId, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
+                    str(pc.label, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
                     num(pc.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
                     num(pc.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
                     num(pc.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
@@ -1020,34 +984,6 @@ object XlsxWorkbookWriter {
                 ),
                 height = 19.0
             )
-        }
-
-        if (r.otherProfessionDetails.isNotEmpty()) {
-            sheet.addBlankRow()
-            sheet.addRow(listOf(str("E. RINCIAN PROFESI LAINNYA", STYLE_SECTION)), height = 21.0, mergeToCol = 5)
-            sheet.addRow(
-                listOf(
-                    str("Jenis Profesi Lainnya", STYLE_TABLE_HEADER),
-                    str("Total Tenkes", STYLE_TABLE_HEADER),
-                    str("Patuh", STYLE_TABLE_HEADER),
-                    str("Tidak Patuh", STYLE_TABLE_HEADER),
-                    str("Kepatuhan (%)", STYLE_TABLE_HEADER)
-                ),
-                height = 20.0
-            )
-            r.otherProfessionDetails.forEachIndexed { idx, d ->
-                val alt = idx % 2 == 1
-                sheet.addRow(
-                    listOf(
-                        str(d.detailLabel, if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
-                        num(d.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                        num(d.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                        num(d.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                        pctOrDash(d.breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
-                    ),
-                    height = 19.0
-                )
-            }
         }
 
         val chartAnchorRow = sheet.nextRowNumber() + 2

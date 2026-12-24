@@ -288,8 +288,7 @@ private fun DraftHistoryCard(
     val displayName = draft.observedNameInput?.takeIf { it.isNotBlank() } ?: stringResource(R.string.label_anonymous)
     val profLabel = when (val p = draft.profession) {
         null -> "Profesi belum dipilih"
-        Profession.OTHER -> if (!draft.professionDetail.isNullOrBlank()) "${p.labelId} (${draft.professionDetail})" else p.labelId
-        else -> p.labelId
+        else -> p.displayLabel(draft.professionDetail)
     }
     val roomLabel = draft.room?.takeIf { it.isNotBlank() } ?: "Ruangan belum diisi"
     val updatedText = PeriodBoundaryCalculator.formatLocalTime(draft.updatedAt, zoneId)
@@ -358,9 +357,7 @@ private fun DraftHistoryCard(
 @Composable
 private fun CommittedSessionCard(session: EvaluationSession, zoneId: ZoneId) {
     val timeText = PeriodBoundaryCalculator.formatLocalTime(session.observedAt, zoneId)
-    val profText = if (session.profession == Profession.OTHER && !session.professionDetail.isNullOrBlank()) {
-        "${session.profession.labelId} (${session.professionDetail})"
-    } else session.profession.labelId
+    val profText = session.profession.displayLabel(session.professionDetail)
 
     Card(
         shape = RoundedCornerShape(16.dp),

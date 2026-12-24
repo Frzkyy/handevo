@@ -27,7 +27,7 @@ import java.time.ZoneId
 
 data class DashboardUiState(
     val selectedPeriod: ReportPeriodType = ReportPeriodType.TODAY,
-    val selectedProfession: Profession = Profession.DOCTOR,
+    val selectedProfession: String = Profession.DOCTOR.labelId,
     val selectedRoom: String? = null,
     val availableRooms: List<String> = emptyList(),
     val roomSummaries: List<RoomCompliance> = emptyList(),
@@ -35,7 +35,7 @@ data class DashboardUiState(
     val customEnd: LocalDate = LocalDate.now(),
     val periodLabel: String = "",
     val report: ComplianceReport? = null,
-    val professionReports: Map<Profession, ComplianceReport> = emptyMap(),
+    val professionReports: Map<String, ComplianceReport> = emptyMap(),
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val showCustomDialog: Boolean = false
@@ -102,9 +102,13 @@ class DashboardViewModel(
                     val allRoomsReport = ComplianceCalculator.calculate(rows, range, sel.zoneId)
                     val distinctRooms = ComplianceCalculator.extractDistinctRooms(rows)
                     val scopedReport = ComplianceCalculator.calculateForRoom(rows, sel.selectedRoom, range, sel.zoneId)
-                    val perProfession = Profession.entries.associateWith { prof ->
-                        ComplianceCalculator.calculateForRoom(
-                            records = rows.filter { it.observation.profession == prof },
+                    val perProfession = scopedReport.byProfession.associate { pc ->
+                        pc.label to ComplianceCalculator.calculateForRoom(
+                            records = rows.filter {
+                                it.observation.profession == pc.profession &&
+                                    pc.profession.displayLabel(it.observation.professionDetail)
+                                        .equals(pc.label, ignoreCase = true)
+                            },
                             roomLabel = sel.selectedRoom,
                             timeRange = range,
                             zoneId = sel.zoneId
@@ -121,6 +125,8 @@ class DashboardViewModel(
                             periodLabel = PeriodBoundaryCalculator.formatPeriodLabel(range),
                             report = scopedReport,
                             professionReports = perProfession,
+                            selectedProfession = it.selectedProfession.takeIf { key -> key in perProfession }
+                                ?: Profession.DOCTOR.labelId,
                             isLoading = false,
                             errorMessage = null
                         )
@@ -145,7 +151,7 @@ class DashboardViewModel(
         selectedRoomFlow.value = room
     }
 
-    fun onProfessionTabSelected(profession: Profession) {
+    fun onProfessionTabSelected(profession: String) {
         _uiState.update { it.copy(selectedProfession = profession) }
     }
 

@@ -50,15 +50,15 @@
     <string name="profession_detail_error">Isi jenis profesi lainnya (mis. Apoteker, CS, Labor).</string>
 
     <!-- WHO Five Moments -->
-    <string name="moment_1_title">Sebelum kontak pasien</string>
+    <string name="moment_1_title">Sebelum kontak dengan pasien</string>
     <string name="moment_1_desc">Sebelum menyentuh pasien secara fisik.</string>
-    <string name="moment_2_title">Sebelum tindakan aseptik</string>
+    <string name="moment_2_title">Sebelum melakukan tindakan aseptik</string>
     <string name="moment_2_desc">Sebelum melakukan prosedur bersih atau aseptik.</string>
-    <string name="moment_3_title">Setelah risiko cairan tubuh</string>
+    <string name="moment_3_title">Setelah kontak dengan cairan tubuh pasien</string>
     <string name="moment_3_desc">Setelah kemungkinan terpapar cairan tubuh pasien.</string>
-    <string name="moment_4_title">Setelah kontak pasien</string>
+    <string name="moment_4_title">Setelah kontak dengan pasien</string>
     <string name="moment_4_desc">Setelah menyentuh pasien secara fisik.</string>
-    <string name="moment_5_title">Setelah kontak lingkungan pasien</string>
+    <string name="moment_5_title">Setelah kontak dengan lingkungan pasien</string>
     <string name="moment_5_desc">Setelah menyentuh area sekitar pasien.</string>
 
     <!-- Methods & Compliance -->
@@ -142,7 +142,7 @@
     <string name="monitoring_moment_m3_gloves_label">Sarung tangan (wajib untuk poin 3)</string>
     <string name="monitoring_step_notes">5. Catatan (opsional)</string>
     <string name="monitoring_error_moment_incomplete">Lengkapi pilihan Handwash / Handrub / Tidak pada semua 5 momen.</string>
-    <string name="monitoring_error_m3_gloves">Pilih status sarung tangan pada poin 3 (Setelah risiko cairan tubuh).</string>
+    <string name="monitoring_error_m3_gloves">Pilih status sarung tangan pada poin 3 (Setelah kontak dengan cairan tubuh pasien).</string>
     <string name="monitoring_select_all_moments">Pilih semua</string>
     <string name="monitoring_clear_all_moments">Hapus semua</string>
     <string name="monitoring_moments_checked_count">%1$d dari 5 momen dicentang</string>

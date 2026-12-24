@@ -320,7 +320,7 @@ fun DashboardScreen(
                         }
                     }
 
-                    // 3. Kepatuhan per Profesi (Dokter / Perawat / Profesi Lainnya — no Mahasiswa)
+                    // 3. Kepatuhan per Profesi (Dokter / Perawat / tiap profesi tambahan)
                     SectionCard(
                         title = "3. Kepatuhan per Profesi",
                         subtitle = "Pilih profesi untuk melihat diagram 5 momen WHO khusus profesi tersebut."
@@ -332,13 +332,13 @@ fun DashboardScreen(
                                     .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Profession.activeEntries.forEach { prof ->
+                                state.professionReports.keys.forEach { prof ->
                                     val isSelected = state.selectedProfession == prof
                                     FilterChip(
                                         selected = isSelected,
                                         onClick = { viewModel.onProfessionTabSelected(prof) },
                                         label = {
-                                            Text(prof.labelId, style = MaterialTheme.typography.labelLarge)
+                                            Text(prof, style = MaterialTheme.typography.labelLarge)
                                         },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -349,6 +349,16 @@ fun DashboardScreen(
                                 }
                             }
 
+                            state.report?.byProfession.orEmpty().forEach { item ->
+                                val b = item.breakdown
+                                HorizontalBarMetricRow(
+                                    label = item.label,
+                                    countText = "${b.compliant}/${b.total} patuh",
+                                    percent = b.complianceRatePercent,
+                                    barColor = rateColor(b.complianceRatePercent)
+                                )
+                            }
+
                             val profReport = state.professionReports[state.selectedProfession]
                             if (profReport == null || profReport.overall.total == 0) {
                                 Surface(
@@ -357,7 +367,7 @@ fun DashboardScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        text = "Belum ada observasi untuk ${state.selectedProfession.labelId} pada periode ini.",
+                                        text = "Belum ada observasi untuk ${state.selectedProfession} pada periode ini.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(14.dp)
@@ -378,7 +388,7 @@ fun DashboardScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "${state.selectedProfession.labelId}: ${pOverall.compliant}/${pOverall.total} patuh",
+                                            text = "${state.selectedProfession}: ${pOverall.compliant}/${pOverall.total} patuh",
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
@@ -390,26 +400,6 @@ fun DashboardScreen(
                                         )
                                     }
                                 }
-
-                                // Show detailed breakdown when "Profesi Lainnya" is selected
-                                if (state.selectedProfession == Profession.OTHER &&
-                                    profReport.otherProfessionDetails.isNotEmpty()
-                                ) {
-                                    HorizontalDivider()
-                                    Text(
-                                        text = "Rincian Profesi Lainnya:",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    profReport.otherProfessionDetails.forEach { detail ->
-                                        val b = detail.breakdown
-                                        HorizontalBarMetricRow(
-                                            label = detail.detailLabel,
-                                            countText = "${b.compliant}/${b.total} patuh",
-                                            percent = b.complianceRatePercent,
-                                            barColor = rateColor(b.complianceRatePercent)
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -417,7 +407,7 @@ fun DashboardScreen(
                     val scoped = state.professionReports[state.selectedProfession]
                     if (scoped != null && scoped.overall.total > 0) {
                         MomentsBarTrendCard(
-                            titlePrefix = "${state.selectedProfession.labelId} • 5 Momen WHO",
+                            titlePrefix = "${state.selectedProfession} • 5 Momen WHO",
                             report = scoped
                         )
                     }

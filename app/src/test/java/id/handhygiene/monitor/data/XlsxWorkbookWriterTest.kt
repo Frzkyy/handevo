@@ -154,7 +154,7 @@ class XlsxWorkbookWriterTest {
                 assertTrue("Summary must contain 0.5 for 50% compliance", summaryXml.contains("<v>0.5</v>"))
                 assertTrue("Summary must contain hospital name", summaryXml.contains("RS Contoh &amp; Anak"))
                 assertTrue("Summary must NOT contain observer name", !summaryXml.contains("Pengamat A"))
-                assertTrue("Summary must break down Profesi Lainnya", summaryXml.contains("RINCIAN PROFESI LAINNYA"))
+                assertTrue("Summary must not group custom professions separately", !summaryXml.contains("RINCIAN PROFESI LAINNYA"))
                 assertTrue("Summary must include CS sub-profession", summaryXml.contains(">CS<"))
                 assertTrue("Summary must include room recapitulation", summaryXml.contains("REKAPITULASI PER RUANGAN"))
 

@@ -69,11 +69,11 @@
   2. Isi **Ruangan** (ketik bebas atau pilih cepat dari ruangan yang pernah dipakai). Boleh kosong saat **`Simpan Sementara`**, **wajib diisi saat `Finalisasi`**.
   3. Isi **Nama orang** (opsional) dengan saran otomatis saat mengetik, tombol **`Pilih dari orang yang sudah ada`**, atau **`Lewati nama`**.
   4. Isi **Kebersihan Tangan (5 Momen WHO)** per poin:
-     - **M1** (*Sebelum kontak pasien*): `Handwash` / `Handrub` / `Tidak`
-     - **M2** (*Sebelum tindakan aseptik*): `Handwash` / `Handrub` / `Tidak`
-     - **M3** (*Setelah risiko cairan tubuh*): `Handwash` / `Handrub` / `Tidak` **+ wajib** `Sarung tangan` / `Tidak`
-     - **M4** (*Setelah kontak pasien*): `Handwash` / `Handrub` / `Tidak`
-     - **M5** (*Setelah kontak lingkungan pasien*): `Handwash` / `Handrub` / `Tidak`
+     - **M1** (*Sebelum kontak dengan pasien*): `Handwash` / `Handrub` / `Tidak`
+     - **M2** (*Sebelum melakukan tindakan aseptik*): `Handwash` / `Handrub` / `Tidak`
+     - **M3** (*Setelah kontak dengan cairan tubuh pasien*): `Handwash` / `Handrub` / `Tidak` **+ wajib** `Sarung tangan` / `Tidak`
+     - **M4** (*Setelah kontak dengan pasien*): `Handwash` / `Handrub` / `Tidak`
+     - **M5** (*Setelah kontak dengan lingkungan pasien*): `Handwash` / `Handrub` / `Tidak`
   5. Tambahkan **Catatan** (opsional, tanpa data pribadi pasien).
   - **`Simpan Sementara` (tombol besar):** menyimpan progres sebagian ke tab **Riwayat** (tanpa auto-save) untuk diedit lagi nanti; **belum dihitung** di Beranda maupun Laporan.
   - **`Finalisasi` (tombol kecil):** memvalidasi ruangan + seluruh 5 momen (+ sarung tangan M3 & jenis `Profesi Lainnya`), menampilkan dialog konfirmasi beserta **checkbox peringatan wajib dicentang**, lalu mengunci data secara permanen.
@@ -192,7 +192,7 @@ Output build:
 ### `v2.1.0` (`versionCode: 7`)
 - **Beranda:** Menghapus chart *Handrub/Sabun* dan *Sarung Tangan*, serta mengganti seluruh diagram pie menjadi **Diagram Batang vertikal** (label variabel di bawah tiap batang) berdampingan dengan **Trend Chart**.
 - **Profesi:** Menghapus **Mahasiswa** dari pilihan aktif (data lama tetap aman dibaca). Mengubah keterangan **Profesi Lainnya** menjadi **wajib diisi** (mis. `Apoteker`, `CS`, `Labor`) dengan rincian persentase otomatis di **Laporan** dan **Excel Sheet 1 (`Ringkasan`)**.
-- **Form Catat Observasi:** Pilihan **per momen WHO** — M1, M2, M4, M5 (`Handwash` / `Handrub` / `Tidak`) dan **M3** (*Setelah risiko cairan tubuh*) (`Handwash` / `Handrub` / `Tidak` **+ wajib** `Sarung tangan` / `Tidak`). Patuh = tidak memilih `Tidak` dan khusus M3 wajib memakai sarung tangan.
+- **Form Catat Observasi:** Pilihan **per momen WHO** — M1, M2, M4, M5 (`Handwash` / `Handrub` / `Tidak`) dan **M3** (*Setelah kontak dengan cairan tubuh pasien*) (`Handwash` / `Handrub` / `Tidak` **+ wajib** `Sarung tangan` / `Tidak`). Patuh = tidak memilih `Tidak` dan khusus M3 wajib memakai sarung tangan.
 - **Tab Laporan:** Menambahkan **Diagram Batang & Trend Chart** yang sama seperti Beranda beserta rincian **Profesi Lainnya**.
 - Seluruh **28/28 unit test lulus**.
 

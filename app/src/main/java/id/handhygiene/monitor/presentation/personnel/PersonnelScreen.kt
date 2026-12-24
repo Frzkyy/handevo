@@ -375,7 +375,7 @@ private fun PersonnelRowCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     val profText = if (!person.professionDetail.isNullOrBlank()) {
-                        "${person.profession.labelId} • ${person.professionDetail}"
+                        person.profession.displayLabel(person.professionDetail)
                     } else {
                         person.profession.labelId
                     }

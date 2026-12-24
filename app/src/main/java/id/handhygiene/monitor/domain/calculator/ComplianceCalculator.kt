@@ -32,8 +32,12 @@ data class MomentCompliance(
 
 data class ProfessionCompliance(
     val profession: Profession,
-    val breakdown: ComplianceBreakdown
-)
+    val breakdown: ComplianceBreakdown,
+    /** Set for custom professions entered under [Profession.OTHER]. */
+    val detailLabel: String? = null
+) {
+    val label: String get() = profession.displayLabel(detailLabel)
+}
 
 /** Detailed sub-profession compliance inside `Profession.OTHER` (e.g., Apoteker, CS, Labor). */
 data class ProfessionDetailCompliance(
@@ -174,11 +178,7 @@ object ComplianceCalculator {
 
                 val detail = obs0.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
                 val displayName = first.resolvedDisplayName
-                    ?: if (obs0.profession == Profession.OTHER && detail != null) {
-                        "Tanpa nama ($detail)"
-                    } else {
-                        "Tanpa nama (${obs0.profession.labelId})"
-                    }
+                    ?: "Tanpa nama (${obs0.profession.displayLabel(detail)})"
 
                 val roomLabel = obs0.room?.trim()?.takeIf { it.isNotEmpty() }
                     ?: EvaluationSession.UNASSIGNED_ROOM_LABEL
@@ -223,13 +223,6 @@ object ComplianceCalculator {
         val hasLegacyStudent = sessions.any { it.profession == Profession.STUDENT }
         val reportProfessions = if (hasLegacyStudent) Profession.entries else Profession.activeEntries
 
-        val byProfession = reportProfessions.map { profession ->
-            ProfessionCompliance(
-                profession = profession,
-                breakdown = breakdownOfSessions(sessions.filter { it.profession == profession })
-            )
-        }
-
         // Detailed breakdown inside `Profession.OTHER` (e.g., Apoteker, CS, Labor)
         val otherSessions = sessions.filter { it.profession == Profession.OTHER }
         val otherDetails = otherSessions
@@ -249,6 +242,26 @@ object ComplianceCalculator {
                 )
             }
             .sortedBy { it.detailLabel.lowercase(Locale.ROOT) }
+
+        // Each custom profession gets its own row (Dokter | Perawat | CS | ...).
+        val byProfession = reportProfessions.flatMap { profession ->
+            if (profession == Profession.OTHER && otherDetails.isNotEmpty()) {
+                otherDetails.map {
+                    ProfessionCompliance(
+                        profession = profession,
+                        breakdown = it.breakdown,
+                        detailLabel = it.detailLabel
+                    )
+                }
+            } else {
+                listOf(
+                    ProfessionCompliance(
+                        profession = profession,
+                        breakdown = breakdownOfSessions(sessions.filter { it.profession == profession })
+                    )
+                )
+            }
+        }
 
         val byPersonnel = sessions
             .groupBy { session ->

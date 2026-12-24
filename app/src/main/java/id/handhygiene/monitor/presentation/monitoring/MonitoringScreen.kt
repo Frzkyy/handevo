@@ -432,10 +432,7 @@ fun MonitoringScreen(
                                             text = stringResource(R.string.monitoring_selected_person, sel.identity.displayName),
                                             style = MaterialTheme.typography.titleSmall
                                         )
-                                        val profText = if (sel.identity.profession == Profession.OTHER &&
-                                            !sel.identity.professionDetail.isNullOrBlank()
-                                        ) "${sel.identity.profession.labelId} (${sel.identity.professionDetail})"
-                                        else sel.identity.profession.labelId
+                                        val profText = sel.identity.profession.displayLabel(sel.identity.professionDetail)
                                         Text(profText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
@@ -906,9 +903,7 @@ private fun PersonnelPickerDialog(
                                     Icon(Icons.Rounded.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(person.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                        val profText = if (person.profession == Profession.OTHER && !person.professionDetail.isNullOrBlank()) {
-                                            "${person.profession.labelId} (${person.professionDetail})"
-                                        } else person.profession.labelId
+                                        val profText = person.profession.displayLabel(person.professionDetail)
                                         Text(profText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
@@ -1033,9 +1028,7 @@ private fun SearchStyleSuggestionRow(query: String, candidate: MatchCandidate, o
         Icon(Icons.Rounded.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = annotated, style = MaterialTheme.typography.bodyLarge)
-            val profText = if (candidate.identity.profession == Profession.OTHER && !candidate.identity.professionDetail.isNullOrBlank()) {
-                "${candidate.identity.profession.labelId} (${candidate.identity.professionDetail})"
-            } else candidate.identity.profession.labelId
+            val profText = candidate.identity.profession.displayLabel(candidate.identity.professionDetail)
             Text(profText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("Pilih", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -1054,7 +1047,7 @@ private fun CandidateConfirmRow(candidate: MatchCandidate, highlightColor: Color
                 Icon(Icons.Rounded.Person, contentDescription = null)
                 Column {
                     Text(candidate.identity.displayName, style = MaterialTheme.typography.titleSmall)
-                    Text(candidate.identity.profession.labelId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(candidate.identity.profession.displayLabel(candidate.identity.professionDetail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

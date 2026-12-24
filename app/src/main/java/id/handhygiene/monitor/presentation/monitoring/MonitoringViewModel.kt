@@ -572,9 +572,7 @@ class MonitoringViewModel(
         }
 
         val prof = state.profession ?: return
-        val profLabel = if (prof == Profession.OTHER && state.professionDetail.isNotBlank()) {
-            "${prof.labelId} (${state.professionDetail.trim()})"
-        } else prof.labelId
+        val profLabel = prof.displayLabel(state.professionDetail)
         val nameLabel = when (val sel = state.nameSelection) {
             is NameSelectionState.SelectedExisting -> "${sel.identity.displayName} (tersimpan)"
             is NameSelectionState.CreateNew -> "${sel.displayName} (orang baru)"
