@@ -82,6 +82,43 @@ data class ObservationWithPersonnel(
         get() = personnelDisplayName ?: observation.observedNameInput?.takeIf { it.isNotBlank() }
 }
 
+/**
+ * Unsubmitted (in-progress) evaluation session. Kept strictly separate from [Observation]
+ * so drafts never affect Dashboard charts, Reports, or Excel exports until explicitly committed.
+ */
+data class DraftEvaluation(
+    val id: UUID,
+    val personnelId: UUID?,
+    val profession: Profession?,
+    val professionDetail: String? = null,
+    val observedNameInput: String? = null,
+    val observedAt: Instant,
+    val m1Method: HandHygieneMethod? = null,
+    val m2Method: HandHygieneMethod? = null,
+    val m3Method: HandHygieneMethod? = null,
+    val m3Gloves: GloveUsage? = null,
+    val m4Method: HandHygieneMethod? = null,
+    val m5Method: HandHygieneMethod? = null,
+    val notes: String? = null,
+    val createdAt: Instant,
+    val updatedAt: Instant
+) {
+    fun methodFor(moment: WhoMoment): HandHygieneMethod? = when (moment) {
+        WhoMoment.BEFORE_PATIENT_CONTACT -> m1Method
+        WhoMoment.BEFORE_CLEAN_ASEPTIC_PROCEDURE -> m2Method
+        WhoMoment.AFTER_BODY_FLUID_EXPOSURE_RISK -> m3Method
+        WhoMoment.AFTER_PATIENT_CONTACT -> m4Method
+        WhoMoment.AFTER_PATIENT_SURROUNDINGS -> m5Method
+    }
+
+    val filledMomentsCount: Int
+        get() = WhoMoment.entries.count { m ->
+            val hasMethod = methodFor(m) != null
+            val hasGloves = !m.requiresGloves || (m3Gloves == GloveUsage.YES || m3Gloves == GloveUsage.NO)
+            hasMethod && hasGloves
+        }
+}
+
 data class AppSettings(
     val hospitalName: String = "",
     val unitName: String = "",

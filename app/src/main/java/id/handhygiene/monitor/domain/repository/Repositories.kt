@@ -2,6 +2,7 @@ package id.handhygiene.monitor.domain.repository
 
 import id.handhygiene.monitor.domain.identity.IdentityCandidateSource
 import id.handhygiene.monitor.domain.model.AppSettings
+import id.handhygiene.monitor.domain.model.DraftEvaluation
 import id.handhygiene.monitor.domain.model.GloveUsage
 import id.handhygiene.monitor.domain.model.HandHygieneMethod
 import id.handhygiene.monitor.domain.model.Observation
@@ -87,8 +88,33 @@ data class SaveObservationBatchCommand(
 
 data class DatabaseHealth(
     val personnelCount: Int,
-    val activeObservationCount: Int
+    val activeObservationCount: Int,
+    val draftCount: Int = 0
 )
+
+data class SaveDraftCommand(
+    val existingDraftId: UUID? = null,
+    val personnelId: UUID? = null,
+    val profession: Profession?,
+    val professionDetail: String? = null,
+    val observedNameInput: String? = null,
+    val observedAt: Instant,
+    val m1Method: HandHygieneMethod? = null,
+    val m2Method: HandHygieneMethod? = null,
+    val m3Method: HandHygieneMethod? = null,
+    val m3Gloves: GloveUsage? = null,
+    val m4Method: HandHygieneMethod? = null,
+    val m5Method: HandHygieneMethod? = null,
+    val notes: String? = null
+)
+
+interface DraftRepository {
+    fun observeInRange(timeRange: TimeRange): Flow<List<DraftEvaluation>>
+    suspend fun getById(id: UUID): DraftEvaluation?
+    suspend fun saveDraft(command: SaveDraftCommand): DraftEvaluation
+    suspend fun commitDraft(draftId: UUID, batchCommand: SaveObservationBatchCommand): List<Observation>
+    suspend fun deleteDraft(id: UUID)
+}
 
 interface ObservationRepository {
     fun observeInRange(timeRange: TimeRange): Flow<List<ObservationWithPersonnel>>

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import id.handhygiene.monitor.data.local.entity.DraftEvaluationEntity
 import id.handhygiene.monitor.data.local.entity.ObservationEntity
 import id.handhygiene.monitor.data.local.entity.ObservationWithPersonnelRow
 import id.handhygiene.monitor.data.local.entity.PersonnelIdentityEntity
@@ -83,6 +84,12 @@ interface PersonnelDao {
 
     @Query("SELECT COUNT(*) FROM personnel_identities")
     suspend fun countAll(): Int
+
+    @Query("DELETE FROM personnel_name_aliases")
+    suspend fun deleteAllAliases()
+
+    @Query("DELETE FROM personnel_identities")
+    suspend fun deleteAllPersonnel()
 }
 
 @Dao
@@ -162,6 +169,9 @@ interface ObservationDao {
     @Query("SELECT COUNT(*) FROM observations WHERE deleted_at_epoch_ms IS NULL")
     suspend fun countActiveAll(): Int
 
+    @Query("DELETE FROM observations")
+    suspend fun deleteAllObservations()
+
     @Update
     suspend fun update(entity: ObservationEntity)
 
@@ -170,4 +180,42 @@ interface ObservationDao {
 
     @Query("UPDATE observations SET deleted_at_epoch_ms = NULL, updated_at_epoch_ms = :updatedAt WHERE id = :id")
     suspend fun restore(id: String, updatedAt: Long)
+}
+
+@Dao
+interface DraftDao {
+
+    @Query(
+        """
+        SELECT * FROM draft_evaluations
+        WHERE (:startInclusive IS NULL OR observed_at_epoch_ms >= :startInclusive)
+          AND (:endExclusive IS NULL OR observed_at_epoch_ms < :endExclusive)
+        ORDER BY updated_at_epoch_ms DESC
+        """
+    )
+    fun observeInRange(
+        startInclusive: Long?,
+        endExclusive: Long?
+    ): Flow<List<DraftEvaluationEntity>>
+
+    @Query("SELECT * FROM draft_evaluations WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): DraftEvaluationEntity?
+
+    @Query("SELECT * FROM draft_evaluations ORDER BY updated_at_epoch_ms DESC")
+    suspend fun getAll(): List<DraftEvaluationEntity>
+
+    @Query("SELECT COUNT(*) FROM draft_evaluations")
+    suspend fun countAll(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: DraftEvaluationEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<DraftEvaluationEntity>)
+
+    @Query("DELETE FROM draft_evaluations WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM draft_evaluations")
+    suspend fun deleteAll()
 }

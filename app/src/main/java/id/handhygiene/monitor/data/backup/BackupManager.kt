@@ -14,13 +14,13 @@ import java.nio.charset.StandardCharsets
 data class BackupSummary(
     val personnelCount: Int,
     val aliasCount: Int,
-    val observationCount: Int
+    val observationCount: Int,
+    val draftCount: Int = 0
 )
 
 /**
- * Full offline backup and non-destructive transactional restore manager.
- * Guarantees 100% availability by allowing observers to archive and restore
- * the entire SQLite database (with SHA-256 checksum verification).
+ * Full offline backup, non-destructive transactional restore, and password-gated
+ * debug reset manager.
  */
 class BackupManager(
     private val context: Context,
@@ -30,8 +30,22 @@ class BackupManager(
     suspend fun getDatabaseHealth(): DatabaseHealth = withContext(Dispatchers.IO) {
         DatabaseHealth(
             personnelCount = database.personnelDao().countAll(),
-            activeObservationCount = database.observationDao().countActiveAll()
+            activeObservationCount = database.observationDao().countActiveAll(),
+            draftCount = database.draftDao().countAll()
         )
+    }
+
+    /**
+     * Debug reset: permanently wipes ALL local tables inside a single transaction.
+     * Caller must gate this behind explicit debug password & confirmation dialog.
+     */
+    suspend fun resetAllData() = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            database.draftDao().deleteAll()
+            database.observationDao().deleteAllObservations()
+            database.personnelDao().deleteAllAliases()
+            database.personnelDao().deleteAllPersonnel()
+        }
     }
 
     fun suggestedFileName(timeZoneId: String): String {
@@ -46,7 +60,8 @@ class BackupManager(
                 exportedAtEpochMs = timeProvider.now().toEpochMilli(),
                 personnel = database.personnelDao().getAll(),
                 aliases = database.personnelDao().getAllAliases(),
-                observations = database.observationDao().getAllIncludingDeleted()
+                observations = database.observationDao().getAllIncludingDeleted(),
+                drafts = database.draftDao().getAll()
             )
         }
         val json = BackupCodec.encode(payload)
@@ -68,7 +83,8 @@ class BackupManager(
         BackupSummary(
             personnelCount = payload.personnel.size,
             aliasCount = payload.aliases.size,
-            observationCount = payload.observations.size
+            observationCount = payload.observations.size,
+            draftCount = payload.drafts.size
         )
     }
 
@@ -92,12 +108,16 @@ class BackupManager(
             if (payload.observations.isNotEmpty()) {
                 database.observationDao().upsertAll(payload.observations)
             }
+            if (payload.drafts.isNotEmpty()) {
+                database.draftDao().upsertAll(payload.drafts)
+            }
         }
 
         BackupSummary(
             personnelCount = payload.personnel.size,
             aliasCount = payload.aliases.size,
-            observationCount = payload.observations.size
+            observationCount = payload.observations.size,
+            draftCount = payload.drafts.size
         )
     }
 

@@ -104,3 +104,15 @@ The following remain open for hospital/PPI validation before clinical production
   - Approved by: Repository owner (Said Fairuz Zacky).
   - Database migration impact: None (remains Room schema v2; existing columns store per-moment method, gloves, and `profession_detail`).
   - Test impact: Updated `ComplianceAndDatesTest`, `ObservationValidatorTest`, and `XlsxWorkbookWriterTest` to verify M3 mandatory glove compliance, `Profesi Lainnya` mandatory detail & breakdown, and removed `Mahasiswa` from active reports.
+
+- Date: 2026-12-24
+  - Decision: Draft/Commit workflow, anonymous Excel reports, and password-gated Debug reset (`v2.2.0`, `versionCode: 8`, Room schema v3):
+    - Added dedicated `draft_evaluations` table (`MIGRATION_2_3`, non-destructive) so unsubmitted drafts are **explicitly excluded** from Dashboard charts, Reports, and Excel exports.
+    - Manual **`Simpan Draft`** button only (no auto-save), allowing partial evaluations to be paused and resumed in **Riwayat** (`BELUM DISUBMIT • X/5`).
+    - **`Submit & Kunci Data`** validates all 5 moments + M3 gloves + `Profesi Lainnya` detail, shows final lock warning in Recap dialog, promotes draft atomically into `observations`, and removes the draft. Committed records in **Riwayat** are locked/read-only (no Edit/Delete buttons).
+    - **Anonymous Excel Report**: removed observed personnel `Nama` column & observer name from Excel sheets (`Detail Observasi` and Sheet 3 renamed **`Rekap Profesi`**); reports show professions/sub-professions only.
+    - **Debug mode reset**: discreet small button at bottom of **Pengaturan**, gated by password `handevo2026` + final confirmation dialog, permanently clears all tables inside one Room transaction (explicitly requested and approved by owner).
+    - Backup format bumped to `v2` (includes `drafts`; backward-compatible with `v1`).
+  - Approved by: Repository owner (Said Fairuz Zacky).
+  - Database migration impact: Room schema v2 → v3 adds `draft_evaluations` table and indices on `observed_at_epoch_ms` and `updated_at_epoch_ms`.
+  - Test impact: Updated `XlsxWorkbookWriterTest` (asserts no personnel/observer names appear) and `BackupCodecTest` (draft round-trip).

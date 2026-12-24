@@ -2,6 +2,7 @@ package id.handhygiene.monitor.data
 
 import id.handhygiene.monitor.data.backup.BackupCodec
 import id.handhygiene.monitor.data.backup.BackupPayload
+import id.handhygiene.monitor.data.local.entity.DraftEvaluationEntity
 import id.handhygiene.monitor.data.local.entity.ObservationEntity
 import id.handhygiene.monitor.data.local.entity.PersonnelIdentityEntity
 import id.handhygiene.monitor.data.local.entity.PersonnelNameAliasEntity
@@ -60,6 +61,25 @@ class BackupCodecTest {
                     deletedAtEpochMs = null,
                     batchId = batchId
                 )
+            ),
+            drafts = listOf(
+                DraftEvaluationEntity(
+                    id = UUID.randomUUID().toString(),
+                    personnelId = pId,
+                    profession = "DOCTOR",
+                    professionDetail = null,
+                    observedNameInput = "dr. Nurhadi",
+                    observedAtEpochMs = 4000L,
+                    m1Method = "SOAP_AND_WATER",
+                    m2Method = null,
+                    m3Method = null,
+                    m3Gloves = "YES",
+                    m4Method = null,
+                    m5Method = null,
+                    notes = "Belum selesai",
+                    createdAtEpochMs = 4000L,
+                    updatedAtEpochMs = 4500L
+                )
             )
         )
 
@@ -77,6 +97,10 @@ class BackupCodecTest {
         assertEquals(batchId, obs.batchId)
         assertEquals("Baris 1\n\"kutip\" & \\backslash\\ — ok", obs.notes)
         assertNull(obs.deletedAtEpochMs)
+        assertEquals(1, decoded.drafts.size)
+        assertEquals("SOAP_AND_WATER", decoded.drafts.single().m1Method)
+        assertNull(decoded.drafts.single().m2Method)
+        assertEquals("YES", decoded.drafts.single().m3Gloves)
     }
 
     @Test(expected = IllegalArgumentException::class)

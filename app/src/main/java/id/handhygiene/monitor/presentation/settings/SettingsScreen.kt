@@ -25,7 +25,9 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -38,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -45,7 +48,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.handhygiene.monitor.BuildConfig
 import id.handhygiene.monitor.R
@@ -76,23 +81,13 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
+                title = { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back)
-                        )
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         }
     ) { padding ->
@@ -105,22 +100,13 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.savedMessage) {
-                StatusBanner(
-                    message = stringResource(R.string.settings_saved),
-                    isError = false
-                )
+                StatusBanner(message = stringResource(R.string.settings_saved), isError = false)
             }
             if (state.backupMessage != null) {
-                StatusBanner(
-                    message = state.backupMessage!!,
-                    isError = false
-                )
+                StatusBanner(message = state.backupMessage!!, isError = false)
             }
             if (state.errorMessage != null) {
-                StatusBanner(
-                    message = state.errorMessage!!,
-                    isError = true
-                )
+                StatusBanner(message = state.errorMessage!!, isError = true)
             }
 
             SectionCard(title = stringResource(R.string.settings_report_identity_title)) {
@@ -176,16 +162,13 @@ fun SettingsScreen(
                 onClick = viewModel::onSave,
                 enabled = !state.isSaving,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
             ) {
                 Icon(Icons.Rounded.Save, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.action_save), style = MaterialTheme.typography.titleSmall)
             }
 
-            // Availability / Backup & Restore section
             SectionCard(
                 title = stringResource(R.string.settings_backup_title),
                 subtitle = stringResource(R.string.settings_backup_body)
@@ -201,7 +184,8 @@ fun SettingsScreen(
                                 text = stringResource(
                                     R.string.settings_db_health,
                                     h.personnelCount,
-                                    h.activeObservationCount
+                                    h.activeObservationCount,
+                                    h.draftCount
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -212,18 +196,12 @@ fun SettingsScreen(
 
                     Button(
                         onClick = { exportBackupLauncher.launch(viewModel.suggestedBackupFileName()) },
-                        enabled = !state.isBackingUp,
+                        enabled = !state.isBackingUp && !state.isResetting,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     ) {
                         if (state.isBackingUp) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                         } else {
                             Icon(Icons.Rounded.Backup, contentDescription = null)
                         }
@@ -233,11 +211,9 @@ fun SettingsScreen(
 
                     OutlinedButton(
                         onClick = { restoreBackupLauncher.launch(arrayOf("application/json", "text/*", "*/*")) },
-                        enabled = !state.isBackingUp,
+                        enabled = !state.isBackingUp && !state.isResetting,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     ) {
                         Icon(Icons.Rounded.Restore, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -262,15 +238,93 @@ fun SettingsScreen(
                 )
             }
 
-            Text(
-                text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                // Discreet, small password-protected debug reset trigger
+                TextButton(
+                    onClick = viewModel::onOpenDebugMode,
+                    enabled = !state.isResetting
+                ) {
+                    Text(
+                        text = "Debug mode",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (state.showDebugPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissDebugPassword,
+            title = { Text("Debug mode") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Masukkan password debug untuk mengakses fitur reset seluruh data.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = state.debugPasswordInput,
+                        onValueChange = viewModel::onDebugPasswordChanged,
+                        label = { Text("Password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        isError = state.debugPasswordError != null,
+                        supportingText = state.debugPasswordError?.let { msg -> { Text(msg) } },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = viewModel::onVerifyDebugPassword) {
+                    Text("Lanjut")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::onDismissDebugPassword) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
+    if (state.showDebugConfirmResetDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissDebugConfirmReset,
+            title = { Text("Reset SEMUA Data?") },
+            text = {
+                Text(
+                    text = "Tindakan ini akan MENGHAPUS PERMANEN seluruh riwayat observasi final, draft belum disubmit, daftar tenaga kesehatan, dan alias nama. Data tidak dapat dikembalikan kecuali Anda memiliki file backup.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = viewModel::onConfirmDebugResetAllData,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Hapus Semua Data")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::onDismissDebugConfirmReset) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 }
 

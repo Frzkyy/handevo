@@ -6,6 +6,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import id.handhygiene.monitor.domain.model.DraftEvaluation
 import id.handhygiene.monitor.domain.model.GloveUsage
 import id.handhygiene.monitor.domain.model.HandHygieneMethod
 import id.handhygiene.monitor.domain.model.Observation
@@ -187,5 +188,64 @@ data class PersonnelSummaryRow(
         identity = identity.toDomain(),
         observationCount = observationCount,
         aliasCount = aliasCount
+    )
+}
+
+@Entity(
+    tableName = "draft_evaluations",
+    indices = [
+        Index(value = ["observed_at_epoch_ms"]),
+        Index(value = ["updated_at_epoch_ms"])
+    ]
+)
+data class DraftEvaluationEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "id")
+    val id: String,
+    @ColumnInfo(name = "personnel_id")
+    val personnelId: String?,
+    @ColumnInfo(name = "profession")
+    val profession: String?,
+    @ColumnInfo(name = "profession_detail")
+    val professionDetail: String?,
+    @ColumnInfo(name = "observed_name_input")
+    val observedNameInput: String?,
+    @ColumnInfo(name = "observed_at_epoch_ms")
+    val observedAtEpochMs: Long,
+    @ColumnInfo(name = "m1_method")
+    val m1Method: String?,
+    @ColumnInfo(name = "m2_method")
+    val m2Method: String?,
+    @ColumnInfo(name = "m3_method")
+    val m3Method: String?,
+    @ColumnInfo(name = "m3_gloves")
+    val m3Gloves: String?,
+    @ColumnInfo(name = "m4_method")
+    val m4Method: String?,
+    @ColumnInfo(name = "m5_method")
+    val m5Method: String?,
+    @ColumnInfo(name = "notes")
+    val notes: String?,
+    @ColumnInfo(name = "created_at_epoch_ms")
+    val createdAtEpochMs: Long,
+    @ColumnInfo(name = "updated_at_epoch_ms")
+    val updatedAtEpochMs: Long
+) {
+    fun toDomain(): DraftEvaluation = DraftEvaluation(
+        id = UUID.fromString(id),
+        personnelId = personnelId?.let(UUID::fromString),
+        profession = profession?.let { runCatching { Profession.fromCode(it) }.getOrNull() },
+        professionDetail = professionDetail,
+        observedNameInput = observedNameInput,
+        observedAt = Instant.ofEpochMilli(observedAtEpochMs),
+        m1Method = m1Method?.let { runCatching { HandHygieneMethod.fromCode(it) }.getOrNull() },
+        m2Method = m2Method?.let { runCatching { HandHygieneMethod.fromCode(it) }.getOrNull() },
+        m3Method = m3Method?.let { runCatching { HandHygieneMethod.fromCode(it) }.getOrNull() },
+        m3Gloves = m3Gloves?.let { runCatching { GloveUsage.fromCode(it) }.getOrNull() },
+        m4Method = m4Method?.let { runCatching { HandHygieneMethod.fromCode(it) }.getOrNull() },
+        m5Method = m5Method?.let { runCatching { HandHygieneMethod.fromCode(it) }.getOrNull() },
+        notes = notes,
+        createdAt = Instant.ofEpochMilli(createdAtEpochMs),
+        updatedAt = Instant.ofEpochMilli(updatedAtEpochMs)
     )
 }

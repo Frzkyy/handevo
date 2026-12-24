@@ -1,5 +1,6 @@
 package id.handhygiene.monitor.data.backup
 
+import id.handhygiene.monitor.data.local.entity.DraftEvaluationEntity
 import id.handhygiene.monitor.data.local.entity.ObservationEntity
 import id.handhygiene.monitor.data.local.entity.PersonnelIdentityEntity
 import id.handhygiene.monitor.data.local.entity.PersonnelNameAliasEntity
@@ -10,10 +11,11 @@ data class BackupPayload(
     val exportedAtEpochMs: Long,
     val personnel: List<PersonnelIdentityEntity>,
     val aliases: List<PersonnelNameAliasEntity>,
-    val observations: List<ObservationEntity>
+    val observations: List<ObservationEntity>,
+    val drafts: List<DraftEvaluationEntity> = emptyList()
 ) {
     companion object {
-        const val CURRENT_FORMAT_VERSION = 1
+        const val CURRENT_FORMAT_VERSION = 2
         const val APP_SIGNATURE = "hand-hygiene-monitor-backup"
     }
 }
@@ -113,12 +115,33 @@ object BackupCodec {
             )
         }
 
+        val drafts = parseList(dataObj["drafts"]).map { m ->
+            DraftEvaluationEntity(
+                id = m.reqString("id"),
+                personnelId = m.optString("personnelId"),
+                profession = m.optString("profession"),
+                professionDetail = m.optString("professionDetail"),
+                observedNameInput = m.optString("observedNameInput"),
+                observedAtEpochMs = m.reqLong("observedAtEpochMs"),
+                m1Method = m.optString("m1Method"),
+                m2Method = m.optString("m2Method"),
+                m3Method = m.optString("m3Method"),
+                m3Gloves = m.optString("m3Gloves"),
+                m4Method = m.optString("m4Method"),
+                m5Method = m.optString("m5Method"),
+                notes = m.optString("notes"),
+                createdAtEpochMs = m.reqLong("createdAtEpochMs"),
+                updatedAtEpochMs = m.reqLong("updatedAtEpochMs")
+            )
+        }
+
         return BackupPayload(
             formatVersion = version,
             exportedAtEpochMs = exportedAt,
             personnel = personnel,
             aliases = aliases,
-            observations = observations
+            observations = observations,
+            drafts = drafts
         )
     }
 
@@ -167,6 +190,27 @@ object BackupCodec {
             append("\"updatedAtEpochMs\":${o.updatedAtEpochMs},")
             append("\"deletedAtEpochMs\":${o.deletedAtEpochMs ?: "null"},")
             appendNullableField("batchId", o.batchId)
+            append("}")
+        }
+        append("],\"drafts\":[")
+        payload.drafts.forEachIndexed { idx, d ->
+            if (idx > 0) append(",")
+            append("{")
+            appendField("id", d.id); append(",")
+            appendNullableField("personnelId", d.personnelId); append(",")
+            appendNullableField("profession", d.profession); append(",")
+            appendNullableField("professionDetail", d.professionDetail); append(",")
+            appendNullableField("observedNameInput", d.observedNameInput); append(",")
+            append("\"observedAtEpochMs\":${d.observedAtEpochMs},")
+            appendNullableField("m1Method", d.m1Method); append(",")
+            appendNullableField("m2Method", d.m2Method); append(",")
+            appendNullableField("m3Method", d.m3Method); append(",")
+            appendNullableField("m3Gloves", d.m3Gloves); append(",")
+            appendNullableField("m4Method", d.m4Method); append(",")
+            appendNullableField("m5Method", d.m5Method); append(",")
+            appendNullableField("notes", d.notes); append(",")
+            append("\"createdAtEpochMs\":${d.createdAtEpochMs},")
+            append("\"updatedAtEpochMs\":${d.updatedAtEpochMs}")
             append("}")
         }
         append("]}")

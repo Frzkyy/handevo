@@ -23,9 +23,14 @@ data class SettingsUiState(
     val dbHealth: DatabaseHealth? = null,
     val isSaving: Boolean = false,
     val isBackingUp: Boolean = false,
+    val isResetting: Boolean = false,
     val savedMessage: Boolean = false,
     val backupMessage: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val showDebugPasswordDialog: Boolean = false,
+    val debugPasswordInput: String = "",
+    val debugPasswordError: String? = null,
+    val showDebugConfirmResetDialog: Boolean = false
 )
 
 class SettingsViewModel(
@@ -115,17 +120,14 @@ class SettingsViewModel(
                     _uiState.update {
                         it.copy(
                             isBackingUp = false,
-                            backupMessage = "Cadangan tersimpan: ${summary.personnelCount} tenaga kesehatan, ${summary.observationCount} observasi."
+                            backupMessage = "Cadangan tersimpan: ${summary.personnelCount} tenkes, ${summary.observationCount} record final, ${summary.draftCount} draft."
                         )
                     }
                     refreshDbHealth()
                 }
                 .onFailure { err ->
                     _uiState.update {
-                        it.copy(
-                            isBackingUp = false,
-                            errorMessage = err.message ?: "Gagal menyimpan cadangan database."
-                        )
+                        it.copy(isBackingUp = false, errorMessage = err.message ?: "Gagal menyimpan cadangan database.")
                     }
                 }
         }
@@ -140,20 +142,86 @@ class SettingsViewModel(
                     _uiState.update {
                         it.copy(
                             isBackingUp = false,
-                            backupMessage = "Pemulihan berhasil (aman): ${summary.personnelCount} tenaga kesehatan, ${summary.observationCount} observasi digabungkan."
+                            backupMessage = "Pemulihan berhasil (aman): ${summary.personnelCount} tenkes, ${summary.observationCount} record final, ${summary.draftCount} draft."
                         )
                     }
                     refreshDbHealth()
                 }
                 .onFailure { err ->
                     _uiState.update {
-                        it.copy(
-                            isBackingUp = false,
-                            errorMessage = err.message ?: "File cadangan tidak valid atau rusak."
-                        )
+                        it.copy(isBackingUp = false, errorMessage = err.message ?: "File cadangan tidak valid atau rusak.")
                     }
                 }
         }
+    }
+
+    // Debug mode (password-protected full local data reset)
+    fun onOpenDebugMode() {
+        _uiState.update {
+            it.copy(
+                showDebugPasswordDialog = true,
+                debugPasswordInput = "",
+                debugPasswordError = null
+            )
+        }
+    }
+
+    fun onDismissDebugPassword() {
+        _uiState.update {
+            it.copy(showDebugPasswordDialog = false, debugPasswordInput = "", debugPasswordError = null)
+        }
+    }
+
+    fun onDebugPasswordChanged(value: String) {
+        _uiState.update { it.copy(debugPasswordInput = value, debugPasswordError = null) }
+    }
+
+    fun onVerifyDebugPassword() {
+        val entered = _uiState.value.debugPasswordInput
+        if (entered == DEBUG_RESET_PASSWORD) {
+            _uiState.update {
+                it.copy(
+                    showDebugPasswordDialog = false,
+                    debugPasswordInput = "",
+                    debugPasswordError = null,
+                    showDebugConfirmResetDialog = true
+                )
+            }
+        } else {
+            _uiState.update { it.copy(debugPasswordError = "Password salah.") }
+        }
+    }
+
+    fun onDismissDebugConfirmReset() {
+        _uiState.update { it.copy(showDebugConfirmResetDialog = false) }
+    }
+
+    fun onConfirmDebugResetAllData() {
+        if (_uiState.value.isResetting) return
+        _uiState.update {
+            it.copy(showDebugConfirmResetDialog = false, isResetting = true, backupMessage = null, errorMessage = null)
+        }
+        viewModelScope.launch {
+            runCatching { backupManager.resetAllData() }
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isResetting = false,
+                            backupMessage = "Semua data lokal (observasi, draft, tenkes, dan alias) telah dihapus."
+                        )
+                    }
+                    refreshDbHealth()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(isResetting = false, errorMessage = err.message ?: "Gagal mereset data.")
+                    }
+                }
+        }
+    }
+
+    companion object {
+        private const val DEBUG_RESET_PASSWORD = "handevo2026"
     }
 
     class Factory(

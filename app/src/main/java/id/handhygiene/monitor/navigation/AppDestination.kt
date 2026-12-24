@@ -24,7 +24,7 @@ enum class BottomDestination(
 
 object Routes {
     const val SETTINGS = "settings"
-    const val EDIT_OBSERVATION = "monitoring/edit/{observationId}"
+    const val EDIT_DRAFT = "monitoring/draft/{draftId}"
 
-    fun editObservation(observationId: String): String = "monitoring/edit/$observationId"
+    fun editDraft(draftId: String): String = "monitoring/draft/$draftId"
 }

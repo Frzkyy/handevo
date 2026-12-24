@@ -23,9 +23,11 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,17 +41,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,89 +54,56 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.handhygiene.monitor.R
-import id.handhygiene.monitor.domain.model.ObservationWithPersonnel
+import id.handhygiene.monitor.domain.calculator.EvaluationSession
+import id.handhygiene.monitor.domain.model.DraftEvaluation
+import id.handhygiene.monitor.domain.model.Profession
 import id.handhygiene.monitor.domain.time.PeriodBoundaryCalculator
 import id.handhygiene.monitor.ui.components.ComplianceStatusBadge
 import id.handhygiene.monitor.ui.components.EmptyStatePanel
 import id.handhygiene.monitor.ui.components.SingleDatePickerDialog
+import id.handhygiene.monitor.ui.theme.CautionAmber
+import id.handhygiene.monitor.ui.theme.CautionAmberContainer
 import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     viewModel: HistoryViewModel,
-    onEditObservation: (String) -> Unit,
+    onContinueDraft: (String) -> Unit,
     onGoMonitoring: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     var showDatePicker by remember { mutableStateOf(false) }
-
-    val deletedMessage = stringResource(R.string.history_deleted_undo)
-    val undoLabel = stringResource(R.string.action_undo)
-
-    LaunchedEffect(state.lastDeletedId) {
-        val deletedId = state.lastDeletedId ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = deletedMessage,
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Long
-        )
-        if (result == SnackbarResult.ActionPerformed) {
-            viewModel.onUndoDelete(deletedId)
-        }
-        viewModel.onClearLastDeleted()
-    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = stringResource(R.string.history_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    Text(stringResource(R.string.history_title), style = MaterialTheme.typography.titleLarge)
                 },
                 actions = {
                     if (state.selectedDate != state.todayDate) {
-                        TextButton(
-                            onClick = viewModel::onGoToday,
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
+                        TextButton(onClick = viewModel::onGoToday, modifier = Modifier.heightIn(min = 48.dp)) {
                             Icon(Icons.Rounded.Today, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(stringResource(R.string.history_go_today))
                         }
                     }
                     IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = stringResource(R.string.nav_settings)
-                        )
+                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.nav_settings))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            // Date navigator card
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 0.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -149,34 +113,16 @@ fun HistoryScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        IconButton(
-                            onClick = viewModel::onPreviousDay,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.ChevronLeft,
-                                contentDescription = stringResource(R.string.history_prev_day)
-                            )
+                        IconButton(onClick = viewModel::onPreviousDay, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = stringResource(R.string.history_prev_day))
                         }
-                        OutlinedButton(
-                            onClick = { showDatePicker = true },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
+                        OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = state.selectedDate.format(PeriodBoundaryCalculator.DATE_FORMATTER),
-                                style = MaterialTheme.typography.titleSmall
-                            )
+                            Text(state.selectedDate.format(PeriodBoundaryCalculator.DATE_FORMATTER), style = MaterialTheme.typography.titleSmall)
                         }
-                        IconButton(
-                            onClick = viewModel::onNextDay,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.ChevronRight,
-                                contentDescription = stringResource(R.string.history_next_day)
-                            )
+                        IconButton(onClick = viewModel::onNextDay, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = stringResource(R.string.history_next_day))
                         }
                     }
 
@@ -185,17 +131,35 @@ fun HistoryScreen(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val draftSuffix = if (state.draftCount > 0) "  •  ${state.draftCount} draft belum disubmit" else ""
                         Text(
-                            text = stringResource(
-                                R.string.history_daily_summary,
-                                state.totalCount,
-                                state.compliantCount,
-                                state.nonCompliantCount
-                            ),
+                            text = "${state.totalCount} final • ${state.compliantCount} patuh • ${state.nonCompliantCount} tidak patuh$draftSuffix",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
+                    }
+
+                    if (state.draftCount > 0) {
+                        Surface(
+                            color = CautionAmberContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, CautionAmber.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = CautionAmber, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "Ada ${state.draftCount} catatan BELUM DISUBMIT. Tidak dihitung di Beranda/Laporan sampai di-Submit.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
 
                     OutlinedTextField(
@@ -206,10 +170,7 @@ fun HistoryScreen(
                         trailingIcon = {
                             if (state.searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                                    Icon(
-                                        Icons.Rounded.Clear,
-                                        contentDescription = stringResource(R.string.action_clear)
-                                    )
+                                    Icon(Icons.Rounded.Clear, contentDescription = stringResource(R.string.action_clear))
                                 }
                             }
                         },
@@ -230,7 +191,7 @@ fun HistoryScreen(
                     }
                 }
 
-                state.observations.isEmpty() -> {
+                state.drafts.isEmpty() && state.committedSessions.isEmpty() -> {
                     EmptyStatePanel(
                         icon = Icons.Rounded.History,
                         title = stringResource(R.string.history_empty_title),
@@ -246,13 +207,36 @@ fun HistoryScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(state.observations, key = { it.observation.id.toString() }) { item ->
-                            ObservationHistoryCard(
-                                item = item,
-                                zoneId = state.zoneId,
-                                onEdit = { onEditObservation(item.observation.id.toString()) },
-                                onDelete = { viewModel.onRequestDelete(item) }
-                            )
+                        if (state.drafts.isNotEmpty()) {
+                            item(key = "header_drafts") {
+                                Text(
+                                    text = "Belum Disubmit (Draft)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = CautionAmber
+                                )
+                            }
+                            items(state.drafts, key = { "draft_${it.id}" }) { draft ->
+                                DraftHistoryCard(
+                                    draft = draft,
+                                    zoneId = state.zoneId,
+                                    onContinue = { onContinueDraft(draft.id.toString()) },
+                                    onDelete = { viewModel.onRequestDeleteDraft(draft) }
+                                )
+                            }
+                        }
+
+                        if (state.committedSessions.isNotEmpty()) {
+                            item(key = "header_final") {
+                                Text(
+                                    text = "Sudah Disubmit (Final & Terkunci)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = if (state.drafts.isNotEmpty()) 8.dp else 0.dp)
+                                )
+                            }
+                            items(state.committedSessions, key = { "final_${it.sessionKey}" }) { session ->
+                                CommittedSessionCard(session = session, zoneId = state.zoneId)
+                            }
                         }
                     }
                 }
@@ -271,14 +255,14 @@ fun HistoryScreen(
         )
     }
 
-    state.deleteConfirmTarget?.let {
+    state.deleteDraftTarget?.let {
         AlertDialog(
-            onDismissRequest = viewModel::onDismissDelete,
-            title = { Text(stringResource(R.string.history_delete_title)) },
-            text = { Text(stringResource(R.string.history_delete_message)) },
+            onDismissRequest = viewModel::onDismissDeleteDraft,
+            title = { Text("Hapus draft ini?") },
+            text = { Text("Draft yang belum disubmit akan dihapus permanen. Data final yang sudah disubmit tidak terpengaruh.") },
             confirmButton = {
                 Button(
-                    onClick = viewModel::onConfirmDelete,
+                    onClick = viewModel::onConfirmDeleteDraft,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
@@ -286,10 +270,7 @@ fun HistoryScreen(
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = viewModel::onDismissDelete,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
+                TextButton(onClick = viewModel::onDismissDeleteDraft, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -298,20 +279,86 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun ObservationHistoryCard(
-    item: ObservationWithPersonnel,
+private fun DraftHistoryCard(
+    draft: DraftEvaluation,
     zoneId: ZoneId,
-    onEdit: () -> Unit,
+    onContinue: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val obs = item.observation
-    val displayName = item.resolvedDisplayName ?: stringResource(R.string.label_anonymous)
-    val timeText = PeriodBoundaryCalculator.formatLocalTime(obs.observedAt, zoneId)
-    val profText = if (!obs.professionDetail.isNullOrBlank()) {
-        "${obs.profession.labelId} (${obs.professionDetail})"
-    } else {
-        obs.profession.labelId
+    val displayName = draft.observedNameInput?.takeIf { it.isNotBlank() } ?: stringResource(R.string.label_anonymous)
+    val profLabel = when (val p = draft.profession) {
+        null -> "Profesi belum dipilih"
+        Profession.OTHER -> if (!draft.professionDetail.isNullOrBlank()) "${p.labelId} (${draft.professionDetail})" else p.labelId
+        else -> p.labelId
     }
+    val updatedText = PeriodBoundaryCalculator.formatLocalTime(draft.updatedAt, zoneId)
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = CautionAmberContainer.copy(alpha = 0.35f)),
+        border = BorderStroke(1.5.dp, CautionAmber.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(displayName, style = MaterialTheme.typography.titleMedium)
+                    Text("$profLabel • Diperbarui $updatedText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Surface(color = CautionAmberContainer, shape = RoundedCornerShape(999.dp)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = CautionAmber, modifier = Modifier.size(15.dp))
+                        Text(
+                            text = "BELUM DISUBMIT • ${draft.filledMomentsCount}/5",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CautionAmber,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            if (!draft.notes.isNullOrBlank()) {
+                Text("Catatan: ${draft.notes}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onContinue,
+                    modifier = Modifier.weight(1.4f).heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Lanjutkan & Submit", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                    modifier = Modifier.weight(0.6f).heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommittedSessionCard(session: EvaluationSession, zoneId: ZoneId) {
+    val timeText = PeriodBoundaryCalculator.formatLocalTime(session.observedAt, zoneId)
+    val profText = if (session.profession == Profession.OTHER && !session.professionDetail.isNullOrBlank()) {
+        "${session.profession.labelId} (${session.professionDetail})"
+    } else session.profession.labelId
 
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -320,75 +367,55 @@ private fun ObservationHistoryCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "$profText • $timeText",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text(session.displayName, style = MaterialTheme.typography.titleMedium)
+                    Text("$profText • $timeText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                ComplianceStatusBadge(isCompliant = obs.isCompliant)
+                ComplianceStatusBadge(isCompliant = session.isCompliant)
             }
 
             Text(
-                text = "${obs.moment.number}. ${obs.moment.labelId}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                text = "Skor momen: ${session.compliantMomentsCount}/${session.totalMomentsInSession} patuh",
+                style = MaterialTheme.typography.bodyMedium
             )
 
-            Text(
-                text = "Metode: ${obs.method.labelId}  •  Sarung tangan: ${obs.glovesUsed.labelId}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            if (!obs.notes.isNullOrBlank()) {
+            // Compact immutable moment breakdown
+            session.rows.forEach { row ->
+                val obs = row.observation
+                val glovePart = if (obs.moment.requiresGloves) " • Sarung tangan: ${obs.glovesUsed.labelId}" else ""
                 Text(
-                    text = "Catatan: ${obs.notes}",
+                    text = "${obs.moment.shortLabel}: ${obs.method.labelId}$glovePart",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            val note = session.rows.firstNotNullOfOrNull { it.observation.notes?.takeIf(String::isNotBlank) }
+            if (note != null) {
+                Text("Catatan: $note", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                shape = RoundedCornerShape(8.dp)
             ) {
-                OutlinedButton(
-                    onClick = onEdit,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_edit))
-                }
-                OutlinedButton(
-                    onClick = onDelete,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_delete))
+                    Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = "Final • Terkunci (tidak dapat diubah)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

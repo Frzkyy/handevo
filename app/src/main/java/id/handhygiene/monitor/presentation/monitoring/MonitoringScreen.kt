@@ -22,18 +22,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -95,7 +97,7 @@ import java.util.UUID
 @Composable
 fun MonitoringScreen(
     viewModel: MonitoringViewModel,
-    isEditMode: Boolean = false,
+    isDraftEditMode: Boolean = false,
     onNavigateBack: (() -> Unit)? = null,
     onOpenSettings: () -> Unit = {}
 ) {
@@ -108,14 +110,12 @@ fun MonitoringScreen(
                 title = {
                     Column {
                         Text(
-                            text = stringResource(
-                                if (isEditMode) R.string.monitoring_edit_title else R.string.monitoring_title
-                            ),
+                            text = if (isDraftEditMode) "Lanjutkan Draft" else stringResource(R.string.monitoring_title),
                             style = MaterialTheme.typography.titleLarge
                         )
-                        if (!isEditMode) {
+                        if (!isDraftEditMode) {
                             Text(
-                                text = stringResource(R.string.monitoring_today_count, state.todayObservationCount),
+                                text = "${state.todayObservationCount} evaluasi final hari ini",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -123,7 +123,7 @@ fun MonitoringScreen(
                     }
                 },
                 navigationIcon = {
-                    if (isEditMode && onNavigateBack != null) {
+                    if (isDraftEditMode && onNavigateBack != null) {
                         IconButton(onClick = onNavigateBack) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -133,7 +133,7 @@ fun MonitoringScreen(
                     }
                 },
                 actions = {
-                    if (!isEditMode) {
+                    if (!isDraftEditMode) {
                         IconButton(onClick = onOpenSettings) {
                             Icon(
                                 imageVector = Icons.Rounded.Settings,
@@ -148,7 +148,7 @@ fun MonitoringScreen(
             )
         }
     ) { padding ->
-        if (state.isLoadingEdit) {
+        if (state.isLoadingDraft) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -171,7 +171,29 @@ fun MonitoringScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (state.lastSavedSummary != null && !isEditMode) {
+            if (isDraftEditMode) {
+                Surface(
+                    color = CautionAmberContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CautionAmber.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = CautionAmber)
+                        Text(
+                            text = "Draft belum disubmit (dibuat ${state.originalDateLabel.orEmpty()}). Tidak dihitung di Beranda/Laporan sampai di-Submit.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            if (state.lastSavedSummary != null) {
                 Surface(
                     color = CompliantGreenContainer,
                     shape = RoundedCornerShape(16.dp),
@@ -186,9 +208,9 @@ fun MonitoringScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = CompliantGreen)
+                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = CompliantGreen)
                             Text(
-                                text = stringResource(R.string.monitoring_saved_title),
+                                text = "Berhasil Disubmit (Final & Terkunci)",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = CompliantGreen
                             )
@@ -199,7 +221,7 @@ fun MonitoringScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         TextButton(
-                            onClick = viewModel::onDismissSuccessBanner,
+                            onClick = viewModel::onDismissBanners,
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(stringResource(R.string.action_close))
@@ -208,27 +230,39 @@ fun MonitoringScreen(
                 }
             }
 
-            if (isEditMode && state.originalDateLabel != null) {
+            if (state.lastDraftMessage != null) {
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(12.dp),
+                    color = CautionAmberContainer,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, CautionAmber.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, tint = CautionAmber)
+                            Text(
+                                text = "Draft Tersimpan",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = CautionAmber
+                            )
+                        }
                         Text(
-                            text = stringResource(R.string.monitoring_edit_date_label, state.originalDateLabel!!),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            text = state.lastDraftMessage!!,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                        TextButton(
+                            onClick = viewModel::onDismissBanners,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(stringResource(R.string.action_close))
+                        }
                     }
                 }
             }
@@ -237,7 +271,7 @@ fun MonitoringScreen(
                 InlineErrorBanner(message = state.errorMessage!!)
             }
 
-            // Step 1: Mandatory Profession (Dokter, Perawat, Profesi Lainnya — Mahasiswa removed)
+            // Step 1: Profession
             SectionCard(title = stringResource(R.string.monitoring_step_profession)) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -298,9 +332,7 @@ fun MonitoringScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -310,15 +342,9 @@ fun MonitoringScreen(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(Icons.Rounded.PersonOff, contentDescription = null)
-                                    Text(
-                                        text = stringResource(R.string.monitoring_name_skipped),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                    Text(stringResource(R.string.monitoring_name_skipped), style = MaterialTheme.typography.bodyMedium)
                                 }
-                                TextButton(
-                                    onClick = viewModel::onEnableNameEntry,
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
+                                TextButton(onClick = viewModel::onEnableNameEntry, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text(stringResource(R.string.monitoring_change_name))
                                 }
                             }
@@ -332,9 +358,7 @@ fun MonitoringScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -347,25 +371,16 @@ fun MonitoringScreen(
                                     Column {
                                         Text(
                                             text = stringResource(R.string.monitoring_selected_person, sel.identity.displayName),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            style = MaterialTheme.typography.titleSmall
                                         )
                                         val profText = if (sel.identity.profession == Profession.OTHER &&
                                             !sel.identity.professionDetail.isNullOrBlank()
-                                        ) {
-                                            "${sel.identity.profession.labelId} (${sel.identity.professionDetail})"
-                                        } else sel.identity.profession.labelId
-                                        Text(
-                                            text = profText,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        ) "${sel.identity.profession.labelId} (${sel.identity.professionDetail})"
+                                        else sel.identity.profession.labelId
+                                        Text(profText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                TextButton(
-                                    onClick = viewModel::onClearNameSelection,
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
+                                TextButton(onClick = viewModel::onClearNameSelection, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text(stringResource(R.string.action_edit))
                                 }
                             }
@@ -379,9 +394,7 @@ fun MonitoringScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -390,21 +403,14 @@ fun MonitoringScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Icon(
-                                        Icons.Rounded.PersonAdd,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
+                                    Icon(Icons.Rounded.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                                     Text(
                                         text = stringResource(R.string.monitoring_new_person_badge, sel.displayName),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 }
-                                TextButton(
-                                    onClick = viewModel::onClearNameSelection,
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
+                                TextButton(onClick = viewModel::onClearNameSelection, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text(stringResource(R.string.action_edit))
                                 }
                             }
@@ -430,10 +436,7 @@ fun MonitoringScreen(
                             trailingIcon = {
                                 if (state.nameInput.isNotEmpty()) {
                                     IconButton(onClick = { viewModel.onNameInputChanged("") }) {
-                                        Icon(
-                                            Icons.Rounded.Clear,
-                                            contentDescription = stringResource(R.string.action_clear)
-                                        )
+                                        Icon(Icons.Rounded.Clear, contentDescription = stringResource(R.string.action_clear))
                                     }
                                 }
                             },
@@ -456,9 +459,7 @@ fun MonitoringScreen(
                         Button(
                             onClick = viewModel::onOpenPersonnelPicker,
                             colors = ButtonDefaults.filledTonalButtonColors(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Rounded.Groups, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
@@ -468,9 +469,7 @@ fun MonitoringScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = viewModel::onSkipName,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Rounded.PersonOff, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -485,182 +484,83 @@ fun MonitoringScreen(
                 }
             }
 
-            // Step 3: Per-Moment Hygiene Selection (Handwash / Handrub / Tidak + M3 Gloves wajib)
-            if (!isEditMode) {
-                SectionCard(
-                    title = stringResource(R.string.monitoring_step_moment),
-                    subtitle = stringResource(R.string.monitoring_moment_multi_hint)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        WhoMoment.entries.forEach { moment ->
-                            val input = state.momentInputs[moment] ?: MomentEvaluationInput()
-                            val missingMethod = state.validationErrors.any {
-                                it is ValidationError.MomentSelectionIncomplete && it.moment == moment
-                            }
-                            val missingGloves = moment.requiresGloves &&
-                                state.validationErrors.any { it is ValidationError.Moment3GlovesRequired }
-
-                            MomentPerItemCard(
-                                moment = moment,
-                                input = input,
-                                showMethodError = missingMethod,
-                                showGlovesError = missingGloves,
-                                onSelectMethod = { viewModel.onMomentMethodSelected(moment, it) },
-                                onSelectGloves = { viewModel.onMoment3GlovesSelected(it) }
-                            )
+            // Step 3: Per-Moment WHO Hygiene Selection (can be partially filled for Draft!)
+            SectionCard(
+                title = stringResource(R.string.monitoring_step_moment),
+                subtitle = "Bisa diisi sebagian lalu klik \"Simpan Draft\" untuk dilanjutkan nanti di Riwayat. Semua wajib lengkap saat \"Submit\"."
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    WhoMoment.entries.forEach { moment ->
+                        val input = state.momentInputs[moment] ?: MomentEvaluationInput()
+                        val missingMethod = state.validationErrors.any {
+                            it is ValidationError.MomentSelectionIncomplete && it.moment == moment
                         }
-                    }
-                }
-            } else {
-                // Edit Mode for a single persisted observation row
-                SectionCard(title = stringResource(R.string.monitoring_step_moment)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WhoMoment.entries.forEach { moment ->
-                            MomentOptionCard(
-                                moment = moment,
-                                selected = state.moment == moment,
-                                onClick = { viewModel.onMomentSelected(moment) }
-                            )
-                        }
-                    }
-                    if (state.validationErrors.any { it is ValidationError.MomentRequired }) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FieldErrorText(stringResource(R.string.monitoring_error_moment))
-                    }
-                }
+                        val missingGloves = moment.requiresGloves &&
+                            state.validationErrors.any { it is ValidationError.Moment3GlovesRequired }
 
-                SectionCard(title = stringResource(R.string.monitoring_step_performed)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ChoiceButton(
-                            text = stringResource(R.string.monitoring_performed_yes),
-                            selected = state.performed == true,
-                            selectedContainerColor = CompliantGreenContainer,
-                            selectedContentColor = CompliantGreen,
-                            onClick = { viewModel.onPerformedSelected(true) },
-                            modifier = Modifier.weight(1f)
+                        MomentPerItemCard(
+                            moment = moment,
+                            input = input,
+                            showMethodError = missingMethod,
+                            showGlovesError = missingGloves,
+                            onSelectMethod = { viewModel.onMomentMethodSelected(moment, it) },
+                            onSelectGloves = { viewModel.onMoment3GlovesSelected(it) }
                         )
-                        ChoiceButton(
-                            text = stringResource(R.string.monitoring_performed_no),
-                            selected = state.performed == false,
-                            selectedContainerColor = NonCompliantRedContainer,
-                            selectedContentColor = NonCompliantRed,
-                            onClick = { viewModel.onPerformedSelected(false) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                SectionCard(title = stringResource(R.string.monitoring_step_method_edit)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ChoiceButton(
-                            text = stringResource(R.string.method_handwash),
-                            selected = state.method == HandHygieneMethod.SOAP_AND_WATER,
-                            selectedContainerColor = CompliantGreenContainer,
-                            selectedContentColor = CompliantGreen,
-                            onClick = { viewModel.onMethodSelected(HandHygieneMethod.SOAP_AND_WATER) },
-                            enabled = state.performed == true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ChoiceButton(
-                            text = stringResource(R.string.method_handrub),
-                            selected = state.method == HandHygieneMethod.ALCOHOL_BASED_HANDRUB,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedContentColor = MaterialTheme.colorScheme.primary,
-                            onClick = { viewModel.onMethodSelected(HandHygieneMethod.ALCOHOL_BASED_HANDRUB) },
-                            enabled = state.performed == true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ChoiceButton(
-                            text = stringResource(R.string.method_not_applicable),
-                            selected = state.method == HandHygieneMethod.NOT_APPLICABLE,
-                            selectedContainerColor = NonCompliantRedContainer,
-                            selectedContentColor = NonCompliantRed,
-                            onClick = { viewModel.onMethodSelected(HandHygieneMethod.NOT_APPLICABLE) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                if (state.moment?.requiresGloves == true) {
-                    SectionCard(
-                        title = stringResource(R.string.monitoring_moment_m3_gloves_label),
-                        subtitle = stringResource(R.string.monitoring_gloves_reminder)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ChoiceButton(
-                                text = stringResource(R.string.gloves_yes),
-                                selected = state.glovesUsed == GloveUsage.YES,
-                                selectedContainerColor = CompliantGreenContainer,
-                                selectedContentColor = CompliantGreen,
-                                onClick = { viewModel.onGlovesSelected(GloveUsage.YES) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ChoiceButton(
-                                text = stringResource(R.string.gloves_no),
-                                selected = state.glovesUsed == GloveUsage.NO,
-                                selectedContainerColor = NonCompliantRedContainer,
-                                selectedContentColor = NonCompliantRed,
-                                onClick = { viewModel.onGlovesSelected(GloveUsage.NO) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (state.validationErrors.any { it is ValidationError.Moment3GlovesRequired }) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            FieldErrorText(stringResource(R.string.monitoring_error_m3_gloves))
-                        }
                     }
                 }
             }
 
-            // Step 4 (new) / Step 7 (edit): Optional Notes
-            SectionCard(
-                title = stringResource(
-                    if (isEditMode) R.string.monitoring_step_notes_edit else R.string.monitoring_step_notes
-                )
-            ) {
+            // Step 4: Optional Notes
+            SectionCard(title = stringResource(R.string.monitoring_step_notes)) {
                 OutlinedTextField(
                     value = state.notes,
                     onValueChange = viewModel::onNotesChanged,
                     label = { Text(stringResource(R.string.monitoring_notes_label)) },
-                    supportingText = {
-                        Text("${state.notes.length}/${ObservationValidator.MAX_NOTES_LENGTH}")
-                    },
+                    supportingText = { Text("${state.notes.length}/${ObservationValidator.MAX_NOTES_LENGTH}") },
                     minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (state.validationErrors.any { it is ValidationError.NotesTooLong }) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    FieldErrorText(
-                        stringResource(
-                            R.string.monitoring_error_notes_length,
-                            ObservationValidator.MAX_NOTES_LENGTH
-                        )
-                    )
+                    FieldErrorText(stringResource(R.string.monitoring_error_notes_length, ObservationValidator.MAX_NOTES_LENGTH))
                 }
             }
 
             if (state.validationErrors.isNotEmpty()) {
                 InlineErrorBanner(
-                    message = "Lengkapi bagian yang ditandai sebelum melanjutkan ke ringkasan."
+                    message = "Untuk Submit final, lengkapi bagian yang ditandai. Atau tekan \"Simpan Draft\" untuk melanjutkan nanti."
                 )
             }
 
+            // Secondary Action: Explicit Simpan Draft (no auto-save!)
+            OutlinedButton(
+                onClick = { viewModel.onSaveDraft(onDraftSaved = { onNavigateBack?.invoke() }) },
+                enabled = !state.isSaving && !state.isSavingDraft,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, CautionAmber)
+            ) {
+                if (state.isSavingDraft) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp), color = CautionAmber)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Menyimpan draft…", color = CautionAmber)
+                } else {
+                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, tint = CautionAmber)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isDraftEditMode) "Simpan Draft (Perbarui)" else "Simpan Draft (Belum Submit)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = CautionAmber
+                    )
+                }
+            }
+
+            // Primary Action: Submit Final (locks permanently after recap confirmation)
             Button(
-                onClick = viewModel::onRequestSaveRecap,
-                enabled = !state.isSaving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
+                onClick = viewModel::onRequestSubmitRecap,
+                enabled = !state.isSaving && !state.isSavingDraft,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
                 if (state.isSaving) {
@@ -674,12 +574,7 @@ fun MonitoringScreen(
                 } else {
                     Icon(Icons.Rounded.Save, contentDescription = null)
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(
-                            if (isEditMode) R.string.monitoring_update_button else R.string.monitoring_save_button
-                        ),
-                        style = MaterialTheme.typography.titleSmall
-                    )
+                    Text("Submit & Kunci Data", style = MaterialTheme.typography.titleSmall)
                 }
             }
 
@@ -703,7 +598,7 @@ fun MonitoringScreen(
         RecapitulationConfirmDialog(
             recap = recap,
             onDismiss = viewModel::onDismissRecap,
-            onConfirm = { viewModel.onConfirmSave(onEditFinished = { onNavigateBack?.invoke() }) }
+            onConfirm = { viewModel.onConfirmSubmit(onCommitted = { onNavigateBack?.invoke() }) }
         )
     }
 }
@@ -742,10 +637,7 @@ private fun MomentPerItemCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -767,11 +659,7 @@ private fun MomentPerItemCard(
                 }
             }
 
-            // 3 hygiene choices: Handwash | Handrub | Tidak
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CompactChoiceChip(
                     label = stringResource(R.string.method_handwash),
                     selected = input.method == HandHygieneMethod.SOAP_AND_WATER,
@@ -802,7 +690,6 @@ private fun MomentPerItemCard(
                 FieldErrorText("Pilih Handwash, Handrub, atau Tidak.")
             }
 
-            // Moment 3 mandatory glove requirement
             if (moment.requiresGloves) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
                 Text(
@@ -810,10 +697,7 @@ private fun MomentPerItemCard(
                     style = MaterialTheme.typography.labelLarge,
                     color = CautionAmber
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CompactChoiceChip(
                         label = stringResource(R.string.gloves_yes),
                         selected = input.glovesUsed == GloveUsage.YES,
@@ -856,9 +740,7 @@ private fun CompactChoiceChip(
             width = if (selected) 2.dp else 1.dp,
             color = if (selected) selectedFg else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
         ),
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .semantics { this.selected = selected }
+        modifier = modifier.heightIn(min = 48.dp).semantics { this.selected = selected }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -903,17 +785,12 @@ private fun PersonnelPickerDialog(
             Text(
                 text = if (selectedProfession != null) {
                     "${stringResource(R.string.monitoring_pick_existing_title)} (${selectedProfession.labelId})"
-                } else {
-                    stringResource(R.string.monitoring_pick_existing_title)
-                },
+                } else stringResource(R.string.monitoring_pick_existing_title),
                 style = MaterialTheme.typography.titleLarge
             )
         },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = onQueryChanged,
@@ -929,7 +806,6 @@ private fun PersonnelPickerDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-
                 if (filtered.isEmpty()) {
                     Text(
                         text = stringResource(R.string.monitoring_pick_existing_empty),
@@ -939,9 +815,7 @@ private fun PersonnelPickerDialog(
                     )
                 } else {
                     LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 300.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(filtered, key = { it.id.toString() }) { person ->
@@ -949,36 +823,20 @@ private fun PersonnelPickerDialog(
                                 onClick = { onSelect(person) },
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Person,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                                    Icon(Icons.Rounded.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = person.displayName,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        val profText = if (person.profession == Profession.OTHER &&
-                                            !person.professionDetail.isNullOrBlank()
-                                        ) {
+                                        Text(person.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                        val profText = if (person.profession == Profession.OTHER && !person.professionDetail.isNullOrBlank()) {
                                             "${person.profession.labelId} (${person.professionDetail})"
                                         } else person.profession.labelId
-                                        Text(
-                                            text = profText,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Text(profText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -1017,21 +875,14 @@ private fun AutocompleteSuggestionsDropdown(
                     val visible = matchResult.candidates.filterNot { it.identity.id in rejectedIds }
                     visible.forEachIndexed { idx, candidate ->
                         SearchStyleSuggestionRow(query, candidate) { onSelectCandidate(candidate) }
-                        if (idx < visible.lastIndex) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                        }
+                        if (idx < visible.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                     }
                 }
                 is IdentityResolutionResult.ExactMatches -> {
                     val visible = matchResult.candidates.filterNot { it.identity.id in rejectedIds }
                     if (visible.isNotEmpty()) {
-                        val headerRes = if (visible.size > 1) {
-                            R.string.monitoring_match_exact_multi_title
-                        } else {
-                            R.string.monitoring_match_exact_title
-                        }
                         Text(
-                            text = stringResource(headerRes),
+                            text = stringResource(if (visible.size > 1) R.string.monitoring_match_exact_multi_title else R.string.monitoring_match_exact_title),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -1065,17 +916,12 @@ private fun AutocompleteSuggestionsDropdown(
                         }
                     }
                 }
-                is IdentityResolutionResult.NoMatch,
-                is IdentityResolutionResult.BlankInput -> Unit
+                is IdentityResolutionResult.NoMatch, is IdentityResolutionResult.BlankInput -> Unit
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onRegisterNew)
-                    .heightIn(min = 50.dp)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onRegisterNew).heightIn(min = 50.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1092,11 +938,7 @@ private fun AutocompleteSuggestionsDropdown(
 }
 
 @Composable
-private fun SearchStyleSuggestionRow(
-    query: String,
-    candidate: MatchCandidate,
-    onClick: () -> Unit
-) {
+private fun SearchStyleSuggestionRow(query: String, candidate: MatchCandidate, onClick: () -> Unit) {
     val display = candidate.identity.displayName
     val matchIdx = display.lowercase().indexOf(query.trim().lowercase())
     val annotated = buildAnnotatedString {
@@ -1107,61 +949,39 @@ private fun SearchStyleSuggestionRow(
                 append(display.substring(matchIdx, endIdx))
             }
             append(display.substring(endIdx))
-        } else {
-            append(display)
-        }
+        } else append(display)
     }
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Icon(Icons.Rounded.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = annotated, style = MaterialTheme.typography.bodyLarge)
-            val profText = if (candidate.identity.profession == Profession.OTHER &&
-                !candidate.identity.professionDetail.isNullOrBlank()
-            ) {
+            val profText = if (candidate.identity.profession == Profession.OTHER && !candidate.identity.professionDetail.isNullOrBlank()) {
                 "${candidate.identity.profession.labelId} (${candidate.identity.professionDetail})"
             } else candidate.identity.profession.labelId
-            Text(text = profText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(profText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("Pilih", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }
 
 @Composable
-private fun CandidateConfirmRow(
-    candidate: MatchCandidate,
-    highlightColor: Color,
-    onYes: () -> Unit,
-    onNo: () -> Unit
-) {
+private fun CandidateConfirmRow(candidate: MatchCandidate, highlightColor: Color, onYes: () -> Unit, onNo: () -> Unit) {
     Surface(
         color = highlightColor,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         shape = RoundedCornerShape(10.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.Person, contentDescription = null)
                 Column {
                     Text(candidate.identity.displayName, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        candidate.identity.profession.labelId,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text(candidate.identity.profession.labelId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1177,46 +997,6 @@ private fun CandidateConfirmRow(
 }
 
 @Composable
-private fun MomentOptionCard(
-    moment: WhoMoment,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-        ),
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .semantics { this.selected = selected }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "${moment.number}. ${moment.labelId}",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f)
-            )
-            if (selected) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            }
-        }
-    }
-}
-
-@Composable
 private fun RecapitulationConfirmDialog(
     recap: ObservationRecap,
     onDismiss: () -> Unit,
@@ -1224,27 +1004,35 @@ private fun RecapitulationConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(stringResource(R.string.monitoring_recap_title), style = MaterialTheme.typography.titleLarge)
-        },
+        title = { Text("Konfirmasi Submit Final", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.monitoring_recap_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Surface(
+                    color = CautionAmberContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.Lock, contentDescription = null, tint = CautionAmber, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = "Setelah disubmit, data langsung dikunci dan tidak dapat diubah atau dihapus lagi.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
 
                 RecapKeyValue("Profesi", recap.professionLabel)
                 RecapKeyValue("Nama", recap.nameLabel)
-                if (recap.notes.isNotBlank()) {
-                    RecapKeyValue("Catatan", recap.notes)
-                }
+                if (recap.notes.isNotBlank()) RecapKeyValue("Catatan", recap.notes)
 
                 HorizontalDivider()
                 Surface(
@@ -1253,11 +1041,7 @@ private fun RecapitulationConfirmDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = if (recap.isEditMode) {
-                            "Status: ${if (recap.overallCompliant) "PATUH" else "TIDAK PATUH"}"
-                        } else {
-                            "Hasil evaluasi: ${if (recap.overallCompliant) "PATUH (5/5)" else "TIDAK PATUH (${recap.compliantMomentsCount}/5 momen patuh)"}"
-                        },
+                        text = "Hasil evaluasi: ${if (recap.overallCompliant) "PATUH (5/5)" else "TIDAK PATUH (${recap.compliantMomentsCount}/5 momen patuh)"}",
                         style = MaterialTheme.typography.titleSmall,
                         color = if (recap.overallCompliant) CompliantGreen else NonCompliantRed,
                         modifier = Modifier.padding(10.dp)
@@ -1278,25 +1062,13 @@ private fun RecapitulationConfirmDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${entry.moment.number}. ${entry.moment.labelId}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Text("${entry.moment.number}. ${entry.moment.labelId}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             val detail = buildString {
                                 append(entry.methodLabel)
-                                if (entry.glovesLabel != null) {
-                                    append("  •  Sarung tangan: ${entry.glovesLabel}")
-                                }
-                                if (entry.reasonIfNonCompliant != null) {
-                                    append(" (${entry.reasonIfNonCompliant})")
-                                }
+                                if (entry.glovesLabel != null) append("  •  Sarung tangan: ${entry.glovesLabel}")
+                                if (entry.reasonIfNonCompliant != null) append(" (${entry.reasonIfNonCompliant})")
                             }
-                            Text(
-                                text = detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (entry.isCompliant) CompliantGreen else NonCompliantRed
-                            )
+                            Text(detail, style = MaterialTheme.typography.bodySmall, color = if (entry.isCompliant) CompliantGreen else NonCompliantRed)
                         }
                     }
                 }
@@ -1304,7 +1076,7 @@ private fun RecapitulationConfirmDialog(
         },
         confirmButton = {
             Button(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.monitoring_recap_confirm))
+                Text("Ya, Submit & Kunci")
             }
         },
         dismissButton = {
@@ -1325,56 +1097,6 @@ private fun RecapKeyValue(label: String, value: String) {
 }
 
 @Composable
-private fun ChoiceButton(
-    text: String,
-    selected: Boolean,
-    selectedContainerColor: Color,
-    selectedContentColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val bg = when {
-        !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        selected -> selectedContainerColor
-        else -> MaterialTheme.colorScheme.surface
-    }
-    val fg = when {
-        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-        selected -> selectedContentColor
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
-        color = bg,
-        border = BorderStroke(
-            width = if (selected && enabled) 2.dp else 1.dp,
-            color = if (selected && enabled) selectedContentColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-        ),
-        modifier = modifier
-            .heightIn(min = 50.dp)
-            .semantics { this.selected = selected }
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                color = fg,
-                fontWeight = if (selected && enabled) FontWeight.Bold else FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
 private fun FieldErrorText(message: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
@@ -1385,11 +1107,7 @@ private fun FieldErrorText(message: String) {
 @Composable
 private fun InlineErrorBanner(message: String) {
     Surface(color = NonCompliantRedContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = NonCompliantRed)
             Text(message, style = MaterialTheme.typography.bodyMedium, color = NonCompliantRed)
         }

@@ -29,7 +29,7 @@ object XlsxWorkbookWriter {
     val REQUIRED_SHEETS = listOf(
         "Ringkasan",
         "Detail Observasi",
-        "Rekap Tenaga Kesehatan",
+        "Rekap Profesi",
         "Rekap Five Moments",
         "Metode dan Sarung Tangan"
     )
@@ -141,7 +141,6 @@ object XlsxWorkbookWriter {
         val metaParts = buildList {
             if (data.settings.hospitalName.isNotBlank()) add("RS: ${data.settings.hospitalName}")
             if (data.settings.unitName.isNotBlank()) add("Unit: ${data.settings.unitName}")
-            if (data.settings.observerName.isNotBlank()) add("Pengamat: ${data.settings.observerName}")
         }
         if (metaParts.isNotEmpty()) {
             sheet.addRow(listOf(str(metaParts.joinToString("  |  "), STYLE_NOTE)), height = 18.0, mergeToCol = 5)
@@ -342,7 +341,7 @@ object XlsxWorkbookWriter {
         sheet.addBlankRow()
         sheet.addRow(
             listOf(
-                str("Catatan: Tidak ada data identitas pasien yang dikumpulkan. Kepatuhan = tidak ada pilihan [Tidak] pada 5 Momen WHO dan poin 3 (Setelah risiko cairan tubuh) wajib memakai sarung tangan.", STYLE_NOTE)
+                str("Catatan: Laporan bersifat anonim (tidak memuat nama tenaga kesehatan maupun data pasien, hanya profesi/pekerjaan). Kepatuhan = tidak ada pilihan [Tidak] pada 5 Momen WHO dan poin 3 (Setelah risiko cairan tubuh) wajib memakai sarung tangan.", STYLE_NOTE)
             ),
             height = 26.0,
             mergeToCol = 5
@@ -352,13 +351,13 @@ object XlsxWorkbookWriter {
     }
 
     // -------------------------------------------------------------------------
-    // Sheet 2 — Detail Observasi
+    // Sheet 2 — Detail Observasi (Anonim — hanya profesi/pekerjaan, tanpa nama)
     // -------------------------------------------------------------------------
     private fun buildDetailSheet(data: WorkbookData): String {
-        val widths = listOf(6.0, 38.0, 13.0, 9.0, 24.0, 18.0, 30.0, 16.0, 20.0, 20.0, 36.0)
+        val widths = listOf(6.0, 38.0, 13.0, 9.0, 26.0, 30.0, 16.0, 16.0, 20.0, 36.0)
         val sheet = SheetBuilder(colWidths = widths)
-        sheet.addRow(listOf(str("DETAIL OBSERVASI KEBERSIHAN TANGAN", STYLE_TITLE)), height = 26.0, mergeToCol = widths.size)
-        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}", STYLE_SUBTITLE)), height = 19.0, mergeToCol = widths.size)
+        sheet.addRow(listOf(str("DETAIL OBSERVASI KEBERSIHAN TANGAN (ANONIM)", STYLE_TITLE)), height = 26.0, mergeToCol = widths.size)
+        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Tanpa nama tenaga kesehatan/pasien (hanya profesi)", STYLE_SUBTITLE)), height = 19.0, mergeToCol = widths.size)
         sheet.addBlankRow()
 
         val headerRowNum = sheet.nextRowNumber()
@@ -368,10 +367,9 @@ object XlsxWorkbookWriter {
                 str("Observation ID", STYLE_TABLE_HEADER),
                 str("Tanggal", STYLE_TABLE_HEADER),
                 str("Waktu", STYLE_TABLE_HEADER),
-                str("Nama", STYLE_TABLE_HEADER),
-                str("Profesi", STYLE_TABLE_HEADER),
+                str("Profesi / Pekerjaan", STYLE_TABLE_HEADER),
                 str("WHO Moment", STYLE_TABLE_HEADER),
-                str("Dilakukan", STYLE_TABLE_HEADER),
+                str("Status", STYLE_TABLE_HEADER),
                 str("Metode", STYLE_TABLE_HEADER),
                 str("Sarung Tangan", STYLE_TABLE_HEADER),
                 str("Catatan", STYLE_TABLE_HEADER)
@@ -383,7 +381,6 @@ object XlsxWorkbookWriter {
         validRecords.forEachIndexed { idx, row ->
             val alt = idx % 2 == 1
             val obs = row.observation
-            val name = row.resolvedDisplayName ?: "Tanpa nama"
             val profText = if (!obs.professionDetail.isNullOrBlank()) {
                 "${obs.profession.labelId} (${obs.professionDetail})"
             } else {
@@ -405,7 +402,6 @@ object XlsxWorkbookWriter {
                     str(obs.id.toString(), if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
                     str(PeriodBoundaryCalculator.formatLocalDate(obs.observedAt, data.zoneId), if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
                     str(PeriodBoundaryCalculator.formatLocalTime(obs.observedAt, data.zoneId), if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
-                    str(name, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
                     str(profText, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
                     str("${obs.moment.number}. ${obs.moment.labelId}", if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
                     str(if (obs.isCompliant) "Patuh" else "Tidak Patuh", if (obs.isCompliant) STYLE_COMPLIANT else STYLE_NON_COMPLIANT),
@@ -413,36 +409,35 @@ object XlsxWorkbookWriter {
                     str(gloveText, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
                     str(obs.notes.orEmpty(), if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP)
                 ),
-                height = estimateRowHeight(name, obs.notes.orEmpty())
+                height = estimateRowHeight(profText, obs.notes.orEmpty())
             )
         }
 
         val lastRow = maxOf(headerRowNum, sheet.nextRowNumber() - 1)
         return sheet.toXml(
             freezeTopRows = headerRowNum,
-            autoFilterRef = "A$headerRowNum:K$lastRow",
+            autoFilterRef = "A$headerRowNum:J$lastRow",
             landscape = true,
             fitToWidth = 1
         )
     }
 
     // -------------------------------------------------------------------------
-    // Sheet 3 — Rekap Tenaga Kesehatan
+    // Sheet 3 — Rekap Profesi (Anonim — tanpa nama, hanya pekerjaan & rincian)
     // -------------------------------------------------------------------------
     private fun buildPersonnelSheet(data: WorkbookData): String {
-        val widths = listOf(6.0, 28.0, 20.0, 16.0, 14.0, 14.0, 20.0)
+        val widths = listOf(6.0, 30.0, 18.0, 14.0, 14.0, 20.0)
         val sheet = SheetBuilder(colWidths = widths)
-        sheet.addRow(listOf(str("REKAP TENAGA KESEHATAN", STYLE_TITLE)), height = 26.0, mergeToCol = widths.size)
-        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}", STYLE_SUBTITLE)), height = 19.0, mergeToCol = widths.size)
+        sheet.addRow(listOf(str("REKAP KEPATUHAN PER PROFESI (ANONIM)", STYLE_TITLE)), height = 26.0, mergeToCol = widths.size)
+        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Laporan bersifat anonim (hanya pekerjaan)", STYLE_SUBTITLE)), height = 19.0, mergeToCol = widths.size)
         sheet.addBlankRow()
 
         val headerRowNum = sheet.nextRowNumber()
         sheet.addRow(
             listOf(
                 str("No.", STYLE_TABLE_HEADER),
-                str("Nama", STYLE_TABLE_HEADER),
-                str("Profesi", STYLE_TABLE_HEADER),
-                str("Total Observasi", STYLE_TABLE_HEADER),
+                str("Profesi / Pekerjaan", STYLE_TABLE_HEADER),
+                str("Total Evaluasi", STYLE_TABLE_HEADER),
                 str("Patuh", STYLE_TABLE_HEADER),
                 str("Tidak Patuh", STYLE_TABLE_HEADER),
                 str("Persentase Kepatuhan", STYLE_TABLE_HEADER)
@@ -450,22 +445,25 @@ object XlsxWorkbookWriter {
             height = 24.0
         )
 
-        data.report.byPersonnel.forEachIndexed { idx, row ->
-            val alt = idx % 2 == 1
-            val profText = if (!row.professionDetail.isNullOrBlank()) {
-                "${row.profession.labelId} (${row.professionDetail})"
-            } else {
-                row.profession.labelId
+        val rowsToRender = buildList {
+            data.report.byProfession.forEach { p ->
+                add(p.profession.labelId to p.breakdown)
             }
+            data.report.otherProfessionDetails.forEach { d ->
+                add("Profesi Lainnya — ${d.detailLabel}" to d.breakdown)
+            }
+        }
+
+        rowsToRender.forEachIndexed { idx, (label, breakdown) ->
+            val alt = idx % 2 == 1
             sheet.addRow(
                 listOf(
                     num((idx + 1).toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                    str(row.displayName, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
-                    str(profText, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
-                    num(row.breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                    num(row.breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                    num(row.breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
-                    pctOrDash(row.breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
+                    str(label, if (alt) STYLE_TEXT_WRAP_ALT else STYLE_TEXT_WRAP),
+                    num(breakdown.total.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num(breakdown.compliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    num(breakdown.nonCompliant.toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    pctOrDash(breakdown.complianceRatePercent, if (alt) STYLE_PERCENT_ALT else STYLE_PERCENT, if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER)
                 ),
                 height = 20.0
             )
@@ -474,7 +472,7 @@ object XlsxWorkbookWriter {
         val lastRow = maxOf(headerRowNum, sheet.nextRowNumber() - 1)
         return sheet.toXml(
             freezeTopRows = headerRowNum,
-            autoFilterRef = "A$headerRowNum:G$lastRow",
+            autoFilterRef = "A$headerRowNum:F$lastRow",
             landscape = true,
             fitToWidth = 1
         )

@@ -136,13 +136,20 @@ class XlsxWorkbookWriterTest {
                     val count = detailXml.split(rec.observation.id.toString()).size - 1
                     assertEquals("Observation ID should appear exactly once", 1, count)
                 }
-                assertTrue(detailXml.contains("Tanpa nama"))
                 assertTrue(detailXml.contains("&lt;khusus&gt; &amp; &quot;tanda petik&quot;"))
+                // Report MUST be anonymous: personnel name and observer name must NOT appear.
+                assertTrue("Detail sheet must NOT contain personnel name", !detailXml.contains("dr. Nadin"))
+
+                val sheet3Xml = zip.getInputStream(zip.getEntry("xl/worksheets/sheet3.xml"))
+                    .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                assertTrue("Sheet 3 must NOT contain personnel name", !sheet3Xml.contains("dr. Nadin"))
+                assertTrue("Sheet 3 must contain profession CS detail", sheet3Xml.contains("CS"))
 
                 val summaryXml = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml"))
                     .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
                 assertTrue("Summary must contain 0.5 for 50% compliance", summaryXml.contains("<v>0.5</v>"))
                 assertTrue("Summary must contain hospital name", summaryXml.contains("RS Contoh &amp; Anak"))
+                assertTrue("Summary must NOT contain observer name", !summaryXml.contains("Pengamat A"))
                 assertTrue("Summary must break down Profesi Lainnya", summaryXml.contains("RINCIAN PROFESI LAINNYA"))
                 assertTrue("Summary must include CS sub-profession", summaryXml.contains(">CS<"))
             }

@@ -75,6 +75,7 @@ private fun HandHygieneRoot(container: AppContainer) {
     val monitoringVm: MonitoringViewModel = viewModel(
         factory = MonitoringViewModel.Factory(
             container.observationRepository,
+            container.draftRepository,
             container.personnelRepository,
             container.settingsRepository,
             container.nameMatcher,
@@ -87,6 +88,7 @@ private fun HandHygieneRoot(container: AppContainer) {
     val historyVm: HistoryViewModel = viewModel(
         factory = HistoryViewModel.Factory(
             container.observationRepository,
+            container.draftRepository,
             container.settingsRepository,
             container.timeProvider
         )
@@ -164,7 +166,7 @@ private fun HandHygieneRoot(container: AppContainer) {
             composable(BottomDestination.MONITORING.route) {
                 MonitoringScreen(
                     viewModel = monitoringVm,
-                    isEditMode = false,
+                    isDraftEditMode = false,
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
             }
@@ -177,7 +179,7 @@ private fun HandHygieneRoot(container: AppContainer) {
             composable(BottomDestination.HISTORY.route) {
                 HistoryScreen(
                     viewModel = historyVm,
-                    onEditObservation = { id -> navController.navigate(Routes.editObservation(id)) },
+                    onContinueDraft = { id -> navController.navigate(Routes.editDraft(id)) },
                     onGoMonitoring = { navigateToTab(BottomDestination.MONITORING.route) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
@@ -201,29 +203,30 @@ private fun HandHygieneRoot(container: AppContainer) {
                 )
             }
             composable(
-                route = Routes.EDIT_OBSERVATION,
-                arguments = listOf(navArgument("observationId") { type = NavType.StringType })
+                route = Routes.EDIT_DRAFT,
+                arguments = listOf(navArgument("draftId") { type = NavType.StringType })
             ) { entry ->
-                val rawId = entry.arguments?.getString("observationId")
+                val rawId = entry.arguments?.getString("draftId")
                 val uuid = runCatching { UUID.fromString(rawId) }.getOrNull()
                 if (uuid == null) {
                     navController.popBackStack()
                     return@composable
                 }
-                val editVm: MonitoringViewModel = viewModel(
-                    key = "edit_$rawId",
+                val draftVm: MonitoringViewModel = viewModel(
+                    key = "draft_$rawId",
                     factory = MonitoringViewModel.Factory(
                         container.observationRepository,
+                        container.draftRepository,
                         container.personnelRepository,
                         container.settingsRepository,
                         container.nameMatcher,
                         container.timeProvider,
-                        editObservationId = uuid
+                        editDraftId = uuid
                     )
                 )
                 MonitoringScreen(
-                    viewModel = editVm,
-                    isEditMode = true,
+                    viewModel = draftVm,
+                    isDraftEditMode = true,
                     onNavigateBack = { navController.popBackStack() }
                 )
             }

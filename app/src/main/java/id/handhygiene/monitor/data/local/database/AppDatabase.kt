@@ -6,8 +6,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import id.handhygiene.monitor.data.local.dao.DraftDao
 import id.handhygiene.monitor.data.local.dao.ObservationDao
 import id.handhygiene.monitor.data.local.dao.PersonnelDao
+import id.handhygiene.monitor.data.local.entity.DraftEvaluationEntity
 import id.handhygiene.monitor.data.local.entity.ObservationEntity
 import id.handhygiene.monitor.data.local.entity.PersonnelIdentityEntity
 import id.handhygiene.monitor.data.local.entity.PersonnelNameAliasEntity
@@ -22,14 +24,16 @@ import id.handhygiene.monitor.data.local.entity.PersonnelNameAliasEntity
     entities = [
         PersonnelIdentityEntity::class,
         PersonnelNameAliasEntity::class,
-        ObservationEntity::class
+        ObservationEntity::class,
+        DraftEvaluationEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun personnelDao(): PersonnelDao
     abstract fun observationDao(): ObservationDao
+    abstract fun draftDao(): DraftDao
 
     companion object {
         const val DATABASE_NAME = "hand_hygiene_monitor.db"
@@ -42,6 +46,36 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds dedicated `draft_evaluations` table for unsubmitted in-progress evaluations. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `draft_evaluations` (
+                        `id` TEXT NOT NULL,
+                        `personnel_id` TEXT,
+                        `profession` TEXT,
+                        `profession_detail` TEXT,
+                        `observed_name_input` TEXT,
+                        `observed_at_epoch_ms` INTEGER NOT NULL,
+                        `m1_method` TEXT,
+                        `m2_method` TEXT,
+                        `m3_method` TEXT,
+                        `m3_gloves` TEXT,
+                        `m4_method` TEXT,
+                        `m5_method` TEXT,
+                        `notes` TEXT,
+                        `created_at_epoch_ms` INTEGER NOT NULL,
+                        `updated_at_epoch_ms` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_draft_evaluations_observed_at_epoch_ms` ON `draft_evaluations` (`observed_at_epoch_ms`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_draft_evaluations_updated_at_epoch_ms` ON `draft_evaluations` (`updated_at_epoch_ms`)")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -49,7 +83,7 @@ abstract class AppDatabase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }
