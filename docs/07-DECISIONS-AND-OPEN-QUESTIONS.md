@@ -140,3 +140,11 @@ The following remain open for hospital/PPI validation before clinical production
   - Approved by: Repository owner (Said Fairuz Zacky).
   - Database migration impact: Room schema v3 → v4 (`MIGRATION_3_4`).
   - Test impact: Added room tests in `ComplianceAndDatesTest`, `ObservationValidatorTest`, `BackupCodecTest`, and `XlsxWorkbookWriterTest`.
+- 2026-12-24
+  - Decision: Quick-pick for `Profesi Lainnya` detail and per-moment clear button (`v2.5.0`, `versionCode: 11`).
+    - Chips list distinct `profession_detail` values from finalized, non-deleted observations.
+    - **`Batal`** clears one moment's method (and gloves on M3) without touching other moments.
+  - Approved by: Repository owner.
+  - Database migration impact: None.
+  - Test impact: No tests added; not yet built or run.
+

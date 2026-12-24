@@ -77,6 +77,7 @@ data class MonitoringUiState(
     val todayObservationCount: Int = 0,
     val profession: Profession? = null,
     val professionDetail: String = "",
+    val availableProfessionDetails: List<String> = emptyList(),
     val room: String = "",
     val availableRooms: List<String> = emptyList(),
     val nameInput: String = "",
@@ -160,6 +161,17 @@ class MonitoringViewModel(
                     .distinctBy { it.lowercase() }
                     .sortedBy { it.lowercase() }
                 _uiState.update { it.copy(availableRooms = cleaned) }
+            }
+        }
+
+        viewModelScope.launch {
+            observationRepository.observeDistinctProfessionDetails().collect { details ->
+                val cleaned = details
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinctBy { it.lowercase() }
+                    .sortedBy { it.lowercase() }
+                _uiState.update { it.copy(availableProfessionDetails = cleaned) }
             }
         }
 
@@ -439,6 +451,16 @@ class MonitoringViewModel(
         }
     }
 
+    fun onMomentCleared(moment: WhoMoment) {
+        _uiState.update { state ->
+            state.copy(
+                momentInputs = state.momentInputs + (moment to MomentEvaluationInput()),
+                lastSavedSummary = null,
+                lastDraftMessage = null
+            )
+        }
+    }
+
     fun onMoment3GlovesSelected(glovesUsage: GloveUsage) {
         _uiState.update { state ->
             val moment = WhoMoment.AFTER_BODY_FLUID_EXPOSURE_RISK
@@ -519,7 +541,8 @@ class MonitoringViewModel(
                                 lastDraftMessage = "Tersimpan sementara (${saved.filledMomentsCount}/5 momen terisi). Lanjutkan & edit dari tab Riwayat sebelum di-Finalisasi.",
                                 activeZoneId = prev.activeZoneId,
                                 availablePersonnel = prev.availablePersonnel,
-                                availableRooms = prev.availableRooms
+                                availableRooms = prev.availableRooms,
+                                availableProfessionDetails = prev.availableProfessionDetails
                             )
                         }
                     }
@@ -712,7 +735,8 @@ class MonitoringViewModel(
                             lastSavedSummary = "Evaluasi difinalisasi (terkunci & permanen): $statusText.",
                             activeZoneId = prev.activeZoneId,
                             availablePersonnel = prev.availablePersonnel,
-                            availableRooms = prev.availableRooms
+                            availableRooms = prev.availableRooms,
+                            availableProfessionDetails = prev.availableProfessionDetails
                         )
                     }
                 }

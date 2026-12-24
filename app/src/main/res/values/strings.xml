@@ -47,6 +47,8 @@
     <string name="profession_other">Profesi Lainnya</string>
     <string name="profession_detail_label">Jenis profesi lainnya (wajib)</string>
     <string name="profession_detail_hint">Misalnya: Apoteker, CS, Labor</string>
+    <string name="profession_detail_suggestions_label">Pilih cepat dari profesi sebelumnya:</string>
+    <string name="monitoring_moment_clear">Batal</string>
     <string name="profession_detail_error">Isi jenis profesi lainnya (mis. Apoteker, CS, Labor).</string>
 
     <!-- WHO Five Moments -->

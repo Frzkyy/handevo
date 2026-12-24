@@ -16,6 +16,7 @@ import id.handhygiene.monitor.domain.repository.ObservationRepository
 import id.handhygiene.monitor.domain.repository.SaveObservationBatchCommand
 import id.handhygiene.monitor.domain.repository.SaveObservationCommand
 import id.handhygiene.monitor.domain.time.TimeProvider
+import id.handhygiene.monitor.domain.model.Profession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -51,6 +52,9 @@ class RoomObservationRepository(
 
     override fun observeDistinctRooms(): Flow<List<String>> =
         observationDao.observeDistinctRooms()
+
+    override fun observeDistinctProfessionDetails(): Flow<List<String>> =
+        observationDao.observeDistinctProfessionDetails(Profession.OTHER.code)
 
     override suspend fun saveObservation(command: SaveObservationCommand): Observation {
         // Enforce core clinical integrity rules before entering the transaction.

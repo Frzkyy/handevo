@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Versi:</strong> 2.4.0 &nbsp;|&nbsp;
+  <strong>Versi:</strong> 2.5.0 &nbsp;|&nbsp;
   <strong>Platform:</strong> Android 8.0+ (API 26–35) &nbsp;|&nbsp;
   <strong>Mode:</strong> 100% Offline
 </p>
@@ -23,6 +23,8 @@
 ---
 
 ## Unduh APK
+
+> APK yang tersedia saat ini masih **v2.4.0**. Untuk memakai v2.5.0, build dari source code (lihat bagian *Cara Build*).
 
 | Atribut | Detail |
 |---|---|
@@ -65,7 +67,7 @@
     3. Analisis interaktif per profesi (`Dokter`, `Perawat`, `Profesi Lainnya` beserta rincian jenis profesi di dalamnya).
   - Tombol **`(i)` Tentang Aplikasi** menampilkan logo Handevo, nama aplikasi, versi saat ini, dan pembuat.
 - **Catat Observasi (5 Langkah)**
-  1. Pilih **Profesi** (`Dokter`, `Perawat`, atau `Profesi Lainnya`). Jika memilih `Profesi Lainnya`, **jenis profesi wajib diisi** (mis. `Apoteker`, `CS`, `Labor`).
+  1. Pilih **Profesi** (`Dokter`, `Perawat`, atau `Profesi Lainnya`). Jika memilih `Profesi Lainnya`, **jenis profesi wajib diisi** (mis. `Apoteker`, `CS`, `Labor`). Jenis profesi dari observasi yang sudah difinalisasi dapat dipilih cepat.
   2. Isi **Ruangan** (ketik bebas atau pilih cepat dari ruangan yang pernah dipakai). Boleh kosong saat **`Simpan Sementara`**, **wajib diisi saat `Finalisasi`**.
   3. Isi **Nama orang** (opsional) dengan saran otomatis saat mengetik, tombol **`Pilih dari orang yang sudah ada`**, atau **`Lewati nama`**.
   4. Isi **Kebersihan Tangan (5 Momen WHO)** per poin:
@@ -74,6 +76,7 @@
      - **M3** (*Setelah kontak dengan cairan tubuh pasien*): `Handwash` / `Handrub` / `Tidak` **+ wajib** `Sarung tangan` / `Tidak`
      - **M4** (*Setelah kontak dengan pasien*): `Handwash` / `Handrub` / `Tidak`
      - **M5** (*Setelah kontak dengan lingkungan pasien*): `Handwash` / `Handrub` / `Tidak`
+     - Tombol **`Batal`** di tiap momen mengosongkan pilihan momen tersebut saja (di M3 termasuk sarung tangan).
   5. Tambahkan **Catatan** (opsional, tanpa data pribadi pasien).
   - **`Simpan Sementara` (tombol besar):** menyimpan progres sebagian ke tab **Riwayat** (tanpa auto-save) untuk diedit lagi nanti; **belum dihitung** di Beranda maupun Laporan.
   - **`Finalisasi` (tombol kecil):** memvalidasi ruangan + seluruh 5 momen (+ sarung tangan M3 & jenis `Profesi Lainnya`), menampilkan dialog konfirmasi beserta **checkbox peringatan wajib dicentang**, lalu mengunci data secara permanen.
@@ -166,6 +169,11 @@ Output build:
 ---
 
 ## Riwayat Versi
+
+### `v2.5.0` (`versionCode: 11`)
+- **Pilih cepat Profesi Lainnya:** jenis profesi dari observasi yang sudah difinalisasi muncul sebagai tombol pilihan pada tab **Catat**.
+- **Batal per momen:** tombol **`Batal`** untuk mengosongkan pilihan satu momen tanpa memengaruhi momen lain.
+- Tidak ada perubahan skema database.
 
 ### `v2.4.0` (`versionCode: 10`)
 - **Pencatatan Ruangan:** Menambahkan langkah **2. Ruangan** pada tab **Catat** (input bebas + pilihan cepat dari ruangan sebelumnya, tidak hardcoded). Boleh kosong saat **`Simpan Sementara`**, wajib diisi saat **`Finalisasi`**, tampil di dialog konfirmasi & kartu/pencarian **Riwayat**.

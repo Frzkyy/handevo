@@ -125,6 +125,7 @@ interface ObservationRepository {
     suspend fun getById(id: UUID): ObservationWithPersonnel?
     suspend fun countInRange(timeRange: TimeRange): Int
     fun observeDistinctRooms(): Flow<List<String>>
+    fun observeDistinctProfessionDetails(): Flow<List<String>>
     suspend fun saveObservation(command: SaveObservationCommand): Observation
     suspend fun saveObservationsBatch(command: SaveObservationBatchCommand): List<Observation>
     suspend fun softDelete(id: UUID)

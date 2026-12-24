@@ -313,6 +313,40 @@ fun MonitoringScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         FieldErrorText(stringResource(R.string.profession_detail_error))
                     }
+                    val detailQuery = state.professionDetail.trim()
+                    // Once a saved value is picked, keep showing all so it can be swapped.
+                    val exactMatch = state.availableProfessionDetails.any { it.equals(detailQuery, ignoreCase = true) }
+                    val suggestedDetails = if (detailQuery.isEmpty() || exactMatch) {
+                        state.availableProfessionDetails
+                    } else {
+                        state.availableProfessionDetails.filter { it.contains(detailQuery, ignoreCase = true) }
+                    }
+                    if (suggestedDetails.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.profession_detail_suggestions_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            suggestedDetails.forEach { detail ->
+                                FilterChip(
+                                    selected = detailQuery.equals(detail, ignoreCase = true),
+                                    onClick = { viewModel.onProfessionDetailChanged(detail) },
+                                    label = { Text(detail, style = MaterialTheme.typography.labelLarge) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                    ),
+                                    modifier = Modifier.heightIn(min = 42.dp)
+                                )
+                            }
+                        }
+                    }
                 }
                 if (state.validationErrors.any { it is ValidationError.ProfessionRequired }) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -560,7 +594,8 @@ fun MonitoringScreen(
                             showMethodError = missingMethod,
                             showGlovesError = missingGloves,
                             onSelectMethod = { viewModel.onMomentMethodSelected(moment, it) },
-                            onSelectGloves = { viewModel.onMoment3GlovesSelected(it) }
+                            onSelectGloves = { viewModel.onMoment3GlovesSelected(it) },
+                            onClear = { viewModel.onMomentCleared(moment) }
                         )
                     }
                 }
@@ -680,7 +715,8 @@ private fun MomentPerItemCard(
     showMethodError: Boolean,
     showGlovesError: Boolean,
     onSelectMethod: (HandHygieneMethod) -> Unit,
-    onSelectGloves: (GloveUsage) -> Unit
+    onSelectGloves: (GloveUsage) -> Unit,
+    onClear: () -> Unit
 ) {
     val isComplete = input.method != null &&
         (!moment.requiresGloves || (input.glovesUsed == GloveUsage.YES || input.glovesUsed == GloveUsage.NO))
@@ -719,6 +755,13 @@ private fun MomentPerItemCard(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
+                if (input.method != null || input.glovesUsed != null) {
+                    TextButton(onClick = onClear) {
+                        Icon(Icons.Rounded.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.monitoring_moment_clear))
+                    }
+                }
                 if (isComplete) {
                     Icon(
                         imageVector = if (isMomentCompliant) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,

@@ -181,6 +181,9 @@ interface ObservationDao {
     @Query("SELECT DISTINCT room FROM observations WHERE deleted_at_epoch_ms IS NULL AND room IS NOT NULL AND TRIM(room) != '' ORDER BY room COLLATE NOCASE ASC")
     fun observeDistinctRooms(): Flow<List<String>>
 
+    @Query("SELECT DISTINCT profession_detail FROM observations WHERE deleted_at_epoch_ms IS NULL AND profession = :professionCode AND profession_detail IS NOT NULL AND TRIM(profession_detail) != '' ORDER BY profession_detail COLLATE NOCASE ASC")
+    fun observeDistinctProfessionDetails(professionCode: String): Flow<List<String>>
+
     @Query("UPDATE observations SET deleted_at_epoch_ms = NULL, updated_at_epoch_ms = :updatedAt WHERE id = :id")
     suspend fun restore(id: String, updatedAt: Long)
 }
