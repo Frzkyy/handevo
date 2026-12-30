@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="releases/Handevo-v2.6.0.apk">
+  <a href="https://github.com/Frzkyy/handevo/releases/download/v2.6.0/Handevo-v2.6.0.apk">
     <img src="https://img.shields.io/badge/Download_APK-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download APK untuk Android" height="48" />
   </a>
 </p>
@@ -26,14 +26,15 @@
 
 | Atribut | Detail |
 |---|---|
-| **File APK** | [`releases/Handevo-v2.6.0.apk`](releases/Handevo-v2.6.0.apk) |
+| **Unduh Langsung** | [`Handevo-v2.6.0.apk`](https://github.com/Frzkyy/handevo/releases/download/v2.6.0/Handevo-v2.6.0.apk) |
+| **Halaman Rilis** | [GitHub Releases `v2.6.0`](https://github.com/Frzkyy/handevo/releases/tag/v2.6.0) |
 | **Versi** | `2.6.0` (`versionCode: 12`) |
 | **Ukuran File** | `18.29 MB` (`19,176,227` bytes) |
 | **Package ID** | `id.handhygiene.monitor` |
 | **SHA-256** | `7CC277CA94BC7B492A4CE39793DDC39CD2C4D345D5E44257498AF80C2E541C43` |
 
 ### Cara Install di Android
-1. Unduh file [`Handevo-v2.6.0.apk`](releases/Handevo-v2.6.0.apk) ke perangkat Android.
+1. Unduh file [`Handevo-v2.6.0.apk`](https://github.com/Frzkyy/handevo/releases/download/v2.6.0/Handevo-v2.6.0.apk) ke perangkat Android.
 2. Buka **File Manager** → temukan file `Handevo-v2.6.0.apk` → ketuk untuk menginstal.
 3. Jika diminta izin **Instal aplikasi tidak dikenal**, aktifkan lalu lanjutkan instalasi.
 4. Jika memperbarui dari versi sebelumnya (`1.x` / `2.x`), data lama tetap tersimpan aman (migrasi database non-destruktif; observasi lama tanpa ruangan tampil sebagai `"Belum diisi"`).
