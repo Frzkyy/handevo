@@ -241,7 +241,7 @@
     <string name="reports_error_save">File tidak dapat disimpan. Periksa lokasi penyimpanan dan coba lagi.</string>
     <string name="reports_error_no_app">Tidak ada aplikasi untuk membagikan file ini.</string>
     <string name="reports_empty_notice">Periode ini belum memiliki observasi. File Excel tetap dapat diekspor sebagai laporan kosong yang valid.</string>
-    <string name="reports_identity_hint">Nama rumah sakit, unit, atau pengamat dapat diatur di Pengaturan.</string>
+    <string name="reports_identity_hint">Nama rumah sakit atau unit dapat diatur di Pengaturan.</string>
 
     <!-- Settings -->
     <string name="settings_title">Pengaturan</string>

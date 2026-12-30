@@ -3,11 +3,14 @@ package id.handhygiene.monitor.presentation.personnel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import id.handhygiene.monitor.data.logging.ErrorLogStore
 import id.handhygiene.monitor.domain.model.PersonnelIdentity
 import id.handhygiene.monitor.domain.model.PersonnelSummary
 import id.handhygiene.monitor.domain.model.Profession
 import id.handhygiene.monitor.domain.repository.PersonnelRepository
+import id.handhygiene.monitor.domain.validation.ObservationValidator
 import id.handhygiene.monitor.domain.validation.PersonnelValidator
+import id.handhygiene.monitor.domain.validation.ValidationError
 import id.handhygiene.monitor.domain.validation.ValidationResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -40,7 +44,8 @@ data class PersonnelUiState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PersonnelViewModel(
-    private val repository: PersonnelRepository
+    private val repository: PersonnelRepository,
+    private val errorLogStore: ErrorLogStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PersonnelUiState())
@@ -57,12 +62,16 @@ class PersonnelViewModel(
             }
                 .flatMapLatest { (q, prof, inc) ->
                     repository.observeSummaries(q, prof, inc)
+                        .map { Result.success(it) }
+                        .catch { err -> emit(Result.failure(err)) }
                 }
-                .catch { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
-                }
-                .collect { items ->
-                    _uiState.update { it.copy(items = items, isLoading = false, errorMessage = null) }
+                .collect { result ->
+                    result.onSuccess { items ->
+                        _uiState.update { it.copy(items = items, isLoading = false, errorMessage = null) }
+                    }.onFailure { err ->
+                        errorLogStore.record("PersonnelViewModel.observeSummaries", err)
+                        _uiState.update { it.copy(isLoading = false, errorMessage = "Gagal memuat daftar tenaga kesehatan. Lihat detail di Debug Mode.") }
+                    }
                 }
         }
     }
@@ -122,7 +131,8 @@ class PersonnelViewModel(
     }
 
     fun onEditorNameChanged(value: String) {
-        _uiState.update { it.copy(editorName = value, editorNameError = null) }
+        val limited = value.take(ObservationValidator.MAX_NAME_LENGTH)
+        _uiState.update { it.copy(editorName = limited, editorNameError = null) }
     }
 
     fun onEditorProfessionChanged(profession: Profession) {
@@ -136,7 +146,8 @@ class PersonnelViewModel(
     }
 
     fun onEditorProfessionDetailChanged(value: String) {
-        _uiState.update { it.copy(editorProfessionDetail = value, editorProfessionDetailError = null) }
+        val limited = value.take(ObservationValidator.MAX_PROFESSION_DETAIL_LENGTH)
+        _uiState.update { it.copy(editorProfessionDetail = limited, editorProfessionDetailError = null) }
     }
 
     fun onSaveEditor() {
@@ -151,12 +162,19 @@ class PersonnelViewModel(
         if (validation is ValidationResult.Invalid) {
             _uiState.update {
                 it.copy(
-                    editorNameError = if (id.handhygiene.monitor.domain.validation.ValidationError.BlankPersonnelName in validation.errors) {
-                        "Nama tidak boleh kosong."
-                    } else null,
-                    editorProfessionDetailError = if (id.handhygiene.monitor.domain.validation.ValidationError.ProfessionDetailRequired in validation.errors) {
-                        "Isi jenis profesi lainnya (mis. Apoteker, CS, Labor)."
-                    } else null
+                    editorNameError = when {
+                        ValidationError.BlankPersonnelName in validation.errors -> "Nama tidak boleh kosong."
+                        validation.errors.any { e -> e is ValidationError.NameTooLong } ->
+                            "Nama maksimal ${ObservationValidator.MAX_NAME_LENGTH} karakter."
+                        else -> null
+                    },
+                    editorProfessionDetailError = when {
+                        ValidationError.ProfessionDetailRequired in validation.errors ->
+                            "Isi jenis profesi lainnya (mis. Apoteker, CS, Labor)."
+                        validation.errors.any { e -> e is ValidationError.ProfessionDetailTooLong } ->
+                            "Jenis profesi maksimal ${ObservationValidator.MAX_PROFESSION_DETAIL_LENGTH} karakter."
+                        else -> null
+                    }
                 )
             }
             return
@@ -190,8 +208,9 @@ class PersonnelViewModel(
                     )
                 }
             }.onFailure { err ->
+                errorLogStore.record("PersonnelViewModel.onSaveEditor", err)
                 _uiState.update {
-                    it.copy(isSaving = false, errorMessage = err.message ?: "Gagal menyimpan data.")
+                    it.copy(isSaving = false, errorMessage = "Gagal menyimpan data tenaga kesehatan. Lihat detail di Debug Mode.")
                 }
             }
         }
@@ -218,7 +237,8 @@ class PersonnelViewModel(
                     }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(deactivateTarget = null, errorMessage = err.message) }
+                    errorLogStore.record("PersonnelViewModel.onConfirmDeactivate", err)
+                    _uiState.update { it.copy(deactivateTarget = null, errorMessage = "Gagal menonaktifkan tenaga kesehatan.") }
                 }
         }
     }
@@ -232,7 +252,8 @@ class PersonnelViewModel(
                     }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(errorMessage = err.message) }
+                    errorLogStore.record("PersonnelViewModel.onReactivate", err)
+                    _uiState.update { it.copy(errorMessage = "Gagal mengaktifkan kembali tenaga kesehatan.") }
                 }
         }
     }
@@ -242,10 +263,11 @@ class PersonnelViewModel(
     }
 
     class Factory(
-        private val repository: PersonnelRepository
+        private val repository: PersonnelRepository,
+        private val errorLogStore: ErrorLogStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            PersonnelViewModel(repository) as T
+            PersonnelViewModel(repository, errorLogStore) as T
     }
 }

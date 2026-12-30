@@ -125,10 +125,17 @@ data class AppSettings(
     val hospitalName: String = "",
     val unitName: String = "",
     val observerName: String = "",
-    val timeZoneId: String = DEFAULT_TIME_ZONE_ID
+    val timeZoneId: String = DEFAULT_TIME_ZONE_ID,
+    val autoBackupEnabled: Boolean = true,
+    val autoBackupIntervalDays: Int = DEFAULT_AUTO_BACKUP_INTERVAL_DAYS,
+    val lastAutoBackupEpochMs: Long? = null,
+    val lastAutoBackupLocation: String = ""
 ) {
     companion object {
         const val DEFAULT_TIME_ZONE_ID = "Asia/Jakarta"
+        const val DEFAULT_AUTO_BACKUP_INTERVAL_DAYS = 7
+        const val MIN_AUTO_BACKUP_INTERVAL_DAYS = 1
+        const val MAX_AUTO_BACKUP_INTERVAL_DAYS = 365
     }
 }
 

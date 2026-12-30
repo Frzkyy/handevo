@@ -9,13 +9,13 @@
 </p>
 
 <p align="center">
-  <strong>Versi:</strong> 2.5.0 &nbsp;|&nbsp;
+  <strong>Versi:</strong> 2.6.0 &nbsp;|&nbsp;
   <strong>Platform:</strong> Android 8.0+ (API 26–35) &nbsp;|&nbsp;
   <strong>Mode:</strong> 100% Offline
 </p>
 
 <p align="center">
-  <a href="releases/Handevo-v2.4.0.apk">
+  <a href="releases/Handevo-v2.6.0.apk">
     <img src="https://img.shields.io/badge/Download_APK-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download APK untuk Android" height="48" />
   </a>
 </p>
@@ -24,19 +24,17 @@
 
 ## Unduh APK
 
-> APK yang tersedia saat ini masih **v2.4.0**. Untuk memakai v2.5.0, build dari source code (lihat bagian *Cara Build*).
-
 | Atribut | Detail |
 |---|---|
-| **File APK** | [`releases/Handevo-v2.4.0.apk`](releases/Handevo-v2.4.0.apk) |
-| **Versi** | `2.4.0` (`versionCode: 10`) |
-| **Ukuran File** | `17.94 MB` (`18,812,330` bytes) |
+| **File APK** | [`releases/Handevo-v2.6.0.apk`](releases/Handevo-v2.6.0.apk) |
+| **Versi** | `2.6.0` (`versionCode: 12`) |
+| **Ukuran File** | `18.29 MB` (`19,176,227` bytes) |
 | **Package ID** | `id.handhygiene.monitor` |
-| **SHA-256** | `B01A079038DCDE86DE77AE4EA53D14B23F4355D09CD1A47AC5D9D21D40036760` |
+| **SHA-256** | `7CC277CA94BC7B492A4CE39793DDC39CD2C4D345D5E44257498AF80C2E541C43` |
 
 ### Cara Install di Android
-1. Unduh file [`Handevo-v2.4.0.apk`](releases/Handevo-v2.4.0.apk) ke perangkat Android.
-2. Buka **File Manager** → temukan file `Handevo-v2.4.0.apk` → ketuk untuk menginstal.
+1. Unduh file [`Handevo-v2.6.0.apk`](releases/Handevo-v2.6.0.apk) ke perangkat Android.
+2. Buka **File Manager** → temukan file `Handevo-v2.6.0.apk` → ketuk untuk menginstal.
 3. Jika diminta izin **Instal aplikasi tidak dikenal**, aktifkan lalu lanjutkan instalasi.
 4. Jika memperbarui dari versi sebelumnya (`1.x` / `2.x`), data lama tetap tersimpan aman (migrasi database non-destruktif; observasi lama tanpa ruangan tampil sebagai `"Belum diisi"`).
 
@@ -134,6 +132,7 @@ Versi dependensi mengacu pada [`gradle/libs.versions.toml`](gradle/libs.versions
 | **Async / Reactive** | `kotlinx-coroutines-core` / `android` | `1.9.0` |
 | **Database Lokal** | Room (`runtime`, `ktx`, `compiler`, mode WAL) | `2.6.1` |
 | **Preferensi Lokal** | `androidx.datastore:datastore-preferences` | `1.1.1` |
+| **Penjadwalan Offline** | `androidx.work:work-runtime-ktx` (Cadangan Otomatis Berkala) | `2.10.0` |
 | **Date / Time** | `java.time` (bawaan Android API 26+) | Platform |
 | **Ekspor Excel (`.xlsx`)** | Writer OOXML SpreadsheetML murni Kotlin | *0 dependensi tambahan* |
 | **Chart (Batang & Trend)** | Jetpack Compose `Canvas` kustom | *0 dependensi tambahan* |
@@ -169,6 +168,17 @@ Output build:
 ---
 
 ## Riwayat Versi
+
+### `v2.6.0` (`versionCode: 12`)
+- **Cadangan Otomatis Berkala (100% Offline):** Menjadwalkan backup otomatis ke `Documents/Handevo/Backups/` (default **1 minggu sekali**, interval dapat diubah 1–365 hari di **Pengaturan**, otomatis menyimpan 8 file terbaru, tetap aman meski aplikasi ter-uninstall).
+- **Debug Mode dengan Log Error Detail:** Menampilkan catatan crash & error aplikasi secara rinci lengkap dengan tombol **Salin Log** dan **Hapus Log** (dilindungi password + jeda percobaan).
+- **Peningkatan Keandalan Data (CIA & Availability):**
+  - Memperbaiki **Restore Backup** agar tidak gagal karena foreign key saat menggabungkan data, mendukung UTF-8 BOM, validasi ketat UUID/enum/konsistensi klinis, ikut mencadangkan pengaturan RS/Unit/Zona Waktu, dan memakai mode penulisan truncate (`wt`) untuk mencegah korup saat menimpa file.
+  - Menambahkan proteksi anti-crash `DataStore` (`ReplaceFileCorruptionHandler`), cek kesehatan database nyata (`WAL` & `PRAGMA quick_check`), konfirmasi keluar saat **Edit Simpan Sementara**, serta menonaktifkan backup cloud otomatis Android (`allowBackup="false"`).
+- **Perbaikan Laporan Excel & UI:**
+  - Memperbaiki XML escaping grafik untuk nama ruangan bersimbol (mis. `IGD & ICU`), menambahkan kolom **Sesi** dan hitung tinggi catatan multi-baris di *Detail Observasi*, merapikan header/border *Ringkasan*, menyeragamkan istilah `Handwash (sabun & air)`, dan merapikan proporsi cetak grafik.
+  - Memperbaiki hitungan observasi di tab **Tenkes** & status DB (sebelumnya 5×), filter ruangan nyangkut & tab `"Belum dirinci"` di **Beranda**, deteksi duplikat saat melanjutkan draft, serta tampilan pesan error di seluruh layar.
+- Tidak ada perubahan skema database (tetap Room v4). Seluruh **37/37 unit test lulus**.
 
 ### `v2.5.0` (`versionCode: 11`)
 - **Pilih cepat Profesi Lainnya:** jenis profesi dari observasi yang sudah difinalisasi muncul sebagai tombol pilihan pada tab **Catat**.

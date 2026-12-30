@@ -2,6 +2,7 @@ package id.handhygiene.monitor.data
 
 import id.handhygiene.monitor.data.backup.BackupCodec
 import id.handhygiene.monitor.data.backup.BackupPayload
+import id.handhygiene.monitor.data.backup.BackupSettingsSnapshot
 import id.handhygiene.monitor.data.local.entity.DraftEvaluationEntity
 import id.handhygiene.monitor.data.local.entity.ObservationEntity
 import id.handhygiene.monitor.data.local.entity.PersonnelIdentityEntity
@@ -118,5 +119,109 @@ class BackupCodecTest {
         val encoded = BackupCodec.encode(payload)
         val tampered = encoded.replace("\"personnel\":[]", "\"personnel\":[ ]")
         BackupCodec.decode(tampered)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsBackupWithoutChecksum() {
+        val raw = """{"app":"hand-hygiene-monitor-backup","formatVersion":3,"exportedAtEpochMs":1000,"data":{"personnel":[],"aliases":[],"observations":[],"drafts":[]}}"""
+        BackupCodec.decode(raw)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsBackupWithInvalidEnumCode() {
+        val payload = BackupPayload(
+            exportedAtEpochMs = 1000L,
+            personnel = listOf(
+                PersonnelIdentityEntity(
+                    id = UUID.randomUUID().toString(),
+                    displayName = "Test",
+                    normalizedName = "test",
+                    profession = "INVALID_PROF",
+                    professionDetail = null,
+                    isActive = true,
+                    createdAtEpochMs = 1000L,
+                    updatedAtEpochMs = 1000L
+                )
+            ),
+            aliases = emptyList(),
+            observations = emptyList()
+        )
+        val encoded = BackupCodec.encode(payload)
+        BackupCodec.decode(encoded)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsBackupWithInvalidUuid() {
+        val payload = BackupPayload(
+            exportedAtEpochMs = 1000L,
+            personnel = listOf(
+                PersonnelIdentityEntity(
+                    id = "not-a-uuid",
+                    displayName = "Test",
+                    normalizedName = "test",
+                    profession = "DOCTOR",
+                    professionDetail = null,
+                    isActive = true,
+                    createdAtEpochMs = 1000L,
+                    updatedAtEpochMs = 1000L
+                )
+            ),
+            aliases = emptyList(),
+            observations = emptyList()
+        )
+        val encoded = BackupCodec.encode(payload)
+        BackupCodec.decode(encoded)
+    }
+
+    @Test
+    fun decodesBackupWithUtf8BomAndPreservesSettingsSnapshot() {
+        val payload = BackupPayload(
+            exportedAtEpochMs = 2000L,
+            personnel = emptyList(),
+            aliases = emptyList(),
+            observations = emptyList(),
+            drafts = emptyList(),
+            settings = BackupSettingsSnapshot(
+                hospitalName = "RSUD Contoh",
+                unitName = "IGD",
+                timeZoneId = "Asia/Makassar"
+            )
+        )
+        val encodedWithBom = "\uFEFF" + BackupCodec.encode(payload)
+        val decoded = BackupCodec.decode(encodedWithBom)
+        assertEquals("RSUD Contoh", decoded.settings?.hospitalName)
+        assertEquals("IGD", decoded.settings?.unitName)
+        assertEquals("Asia/Makassar", decoded.settings?.timeZoneId)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsBackupWithClinicallyInconsistentObservation() {
+        val payload = BackupPayload(
+            exportedAtEpochMs = 3000L,
+            personnel = emptyList(),
+            aliases = emptyList(),
+            observations = listOf(
+                ObservationEntity(
+                    id = UUID.randomUUID().toString(),
+                    personnelId = null,
+                    profession = "DOCTOR",
+                    professionDetail = null,
+                    observedNameInput = null,
+                    observedAtEpochMs = 3000L,
+                    moment = "BEFORE_PATIENT_CONTACT",
+                    handHygienePerformed = true,
+                    method = "NOT_APPLICABLE",
+                    glovesUsed = "NOT_APPLICABLE",
+                    notes = null,
+                    createdAtEpochMs = 3000L,
+                    updatedAtEpochMs = 3000L,
+                    deletedAtEpochMs = null,
+                    batchId = null,
+                    room = "IGD"
+                )
+            )
+        )
+        val encoded = BackupCodec.encode(payload)
+        BackupCodec.decode(encoded)
     }
 }

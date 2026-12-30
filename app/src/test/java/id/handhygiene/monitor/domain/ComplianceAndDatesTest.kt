@@ -217,4 +217,31 @@ class ComplianceAndDatesTest {
         assertEquals(1, icuReport.overall.total)
         assertEquals(100.0, icuReport.overall.complianceRatePercent!!, 0.001)
     }
+
+    @Test
+    fun byPersonnelGroupsSamePersonnelIdAcrossProfessionChangeAndCaseInsensitiveUnlinked() {
+        val t = Instant.parse("2026-12-21T03:00:00Z")
+        val pId = UUID.randomUUID()
+        val s1 = WhoMoment.entries.map { m ->
+            obs(Profession.NURSE, null, m, true, HandHygieneMethod.SOAP_AND_WATER, if (m.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE, personnelId = pId, displayName = "Siti", batchId = UUID.nameUUIDFromBytes("b1".toByteArray()), observedAt = t)
+        }
+        val s2 = WhoMoment.entries.map { m ->
+            obs(Profession.DOCTOR, null, m, true, HandHygieneMethod.SOAP_AND_WATER, if (m.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE, personnelId = pId, displayName = "dr. Siti", batchId = UUID.nameUUIDFromBytes("b2".toByteArray()), observedAt = t.plusSeconds(60))
+        }
+        val u1 = WhoMoment.entries.map { m ->
+            obs(Profession.NURSE, null, m, true, HandHygieneMethod.SOAP_AND_WATER, if (m.requiresGloves) GloveUsage.YES else GloveUsage.NOT_APPLICABLE, personnelId = null, displayName = "Budi", batchId = UUID.nameUUIDFromBytes("b3".toByteArray()), observedAt = t)
+        }
+        val u2 = WhoMoment.entries.map { m ->
+            obs(Profession.NURSE, null, m, false, HandHygieneMethod.NOT_APPLICABLE, if (m.requiresGloves) GloveUsage.NO else GloveUsage.NOT_APPLICABLE, personnelId = null, displayName = "budi", batchId = UUID.nameUUIDFromBytes("b4".toByteArray()), observedAt = t.plusSeconds(60))
+        }
+        val range = PeriodBoundaryCalculator.calculate(ReportPeriodType.TODAY, LocalDate.of(2026, 12, 21), jakarta)
+        val report = ComplianceCalculator.calculate(s1 + s2 + u1 + u2, range, jakarta)
+
+        assertEquals(2, report.byPersonnel.size)
+        val linked = report.byPersonnel.first { it.personnelId == pId }
+        assertEquals(2, linked.breakdown.total)
+        val unlinked = report.byPersonnel.first { it.personnelId == null }
+        assertEquals(2, unlinked.breakdown.total)
+        assertEquals(1, unlinked.breakdown.compliant)
+    }
 }

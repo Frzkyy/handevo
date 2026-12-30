@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
@@ -49,7 +50,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,8 @@ import id.handhygiene.monitor.ui.components.EmptyStatePanel
 import id.handhygiene.monitor.ui.components.SingleDatePickerDialog
 import id.handhygiene.monitor.ui.theme.CautionAmber
 import id.handhygiene.monitor.ui.theme.CautionAmberContainer
+import id.handhygiene.monitor.ui.theme.NonCompliantRed
+import id.handhygiene.monitor.ui.theme.NonCompliantRedContainer
 import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,7 +81,7 @@ fun HistoryScreen(
     onOpenSettings: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -121,7 +124,12 @@ fun HistoryScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(state.selectedDate.format(PeriodBoundaryCalculator.DATE_FORMATTER), style = MaterialTheme.typography.titleSmall)
                         }
-                        IconButton(onClick = viewModel::onNextDay, modifier = Modifier.size(48.dp)) {
+                        val canGoNext = state.selectedDate.isBefore(state.todayDate)
+                        IconButton(
+                            onClick = viewModel::onNextDay,
+                            enabled = canGoNext,
+                            modifier = Modifier.size(48.dp)
+                        ) {
                             Icon(Icons.Rounded.ChevronRight, contentDescription = stringResource(R.string.history_next_day))
                         }
                     }
@@ -162,6 +170,23 @@ fun HistoryScreen(
                         }
                     }
 
+                    state.errorMessage?.let { err ->
+                        Surface(
+                            color = NonCompliantRedContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = NonCompliantRed, modifier = Modifier.size(18.dp))
+                                Text(err, style = MaterialTheme.typography.bodySmall, color = NonCompliantRed)
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = state.searchQuery,
                         onValueChange = viewModel::onSearchQueryChanged,
@@ -192,12 +217,21 @@ fun HistoryScreen(
                 }
 
                 state.drafts.isEmpty() && state.committedSessions.isEmpty() -> {
+                    val isSearching = state.searchQuery.isNotBlank()
                     EmptyStatePanel(
                         icon = Icons.Rounded.History,
-                        title = stringResource(R.string.history_empty_title),
-                        subtitle = stringResource(R.string.history_empty_subtitle),
-                        actionLabel = stringResource(R.string.history_empty_cta),
-                        onAction = onGoMonitoring
+                        title = if (isSearching) {
+                            "Tidak ada riwayat yang cocok dengan pencarian"
+                        } else {
+                            stringResource(R.string.history_empty_title)
+                        },
+                        subtitle = if (isSearching) {
+                            "Coba ubah kata kunci pencarian atau hapus filter untuk melihat semua data pada tanggal ini."
+                        } else {
+                            stringResource(R.string.history_empty_subtitle)
+                        },
+                        actionLabel = if (!isSearching) stringResource(R.string.history_empty_cta) else null,
+                        onAction = if (!isSearching) onGoMonitoring else null
                     )
                 }
 

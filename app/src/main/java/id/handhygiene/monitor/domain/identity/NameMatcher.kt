@@ -43,6 +43,7 @@ class PureKotlinNameMatcher(
         val normalized = normalizer.normalize(rawTrimmed, profession)
         val query = normalized.normalizedKey
         val rawLower = rawTrimmed.lowercase(Locale.ROOT)
+            .replace(Regex("['\"`’‘]"), "")
             .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
@@ -96,6 +97,7 @@ class PureKotlinNameMatcher(
         val prefixMatches = mutableListOf<MatchCandidate>()
         for (source in pool) {
             val rawDisplayLower = source.identity.displayName.lowercase(Locale.ROOT)
+                .replace(Regex("['\"`’‘]"), "")
                 .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()

@@ -3,6 +3,7 @@ package id.handhygiene.monitor.presentation.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import id.handhygiene.monitor.data.logging.ErrorLogStore
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.calculator.ComplianceReport
 import id.handhygiene.monitor.domain.calculator.RoomCompliance
@@ -54,6 +55,7 @@ private data class PeriodSelection(
 class DashboardViewModel(
     private val observationRepository: ObservationRepository,
     private val settingsRepository: SettingsRepository,
+    private val errorLogStore: ErrorLogStore,
     private val timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -91,25 +93,45 @@ class DashboardViewModel(
                         customStart = sel.customStart,
                         customEnd = sel.customEnd
                     )
-                    observationRepository.observeInRange(range).combine(MutableStateFlow(range to sel)) { rows, pair ->
-                        Triple(rows, pair.first, pair.second)
+                    observationRepository.observeInRange(range)
+                        .combine(MutableStateFlow(range to sel)) { rows, pair ->
+                            Result.success(Triple(rows, pair.first, pair.second))
+                        }
+                        .catch { err ->
+                            emit(Result.failure(err))
+                        }
+                }
+                .collect { result ->
+                    result.onFailure { err ->
+                        errorLogStore.record("DashboardViewModel", err)
+                        _uiState.update { it.copy(isLoading = false, errorMessage = "Gagal memuat data ringkasan. Cek detail di Debug Mode.") }
+                        return@collect
                     }
-                }
-                .catch { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
-                }
-                .collect { (rows, range, sel) ->
+                    val (rows, range, sel) = result.getOrThrow()
                     val allRoomsReport = ComplianceCalculator.calculate(rows, range, sel.zoneId)
                     val distinctRooms = ComplianceCalculator.extractDistinctRooms(rows)
-                    val scopedReport = ComplianceCalculator.calculateForRoom(rows, sel.selectedRoom, range, sel.zoneId)
+                    val effectiveRoom = sel.selectedRoom?.takeIf { selected ->
+                        distinctRooms.any { it.equals(selected, ignoreCase = true) }
+                    }
+                    if (sel.selectedRoom != null && effectiveRoom == null) {
+                        selectedRoomFlow.value = null
+                    }
+                    val scopedReport = ComplianceCalculator.calculateForRoom(rows, effectiveRoom, range, sel.zoneId)
                     val perProfession = scopedReport.byProfession.associate { pc ->
+                        val matchingRows = rows.filter { row ->
+                            if (row.observation.profession != pc.profession) return@filter false
+                            if (pc.profession != Profession.OTHER) return@filter true
+                            val detailLabel = pc.detailLabel ?: return@filter true
+                            val rowDetail = row.observation.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+                            if (detailLabel == ComplianceCalculator.UNSPECIFIED_PROFESSION_DETAIL_LABEL) {
+                                rowDetail == null
+                            } else {
+                                rowDetail.equals(detailLabel, ignoreCase = true)
+                            }
+                        }
                         pc.label to ComplianceCalculator.calculateForRoom(
-                            records = rows.filter {
-                                it.observation.profession == pc.profession &&
-                                    pc.profession.displayLabel(it.observation.professionDetail)
-                                        .equals(pc.label, ignoreCase = true)
-                            },
-                            roomLabel = sel.selectedRoom,
+                            records = matchingRows,
+                            roomLabel = effectiveRoom,
                             timeRange = range,
                             zoneId = sel.zoneId
                         )
@@ -117,7 +139,7 @@ class DashboardViewModel(
                     _uiState.update {
                         it.copy(
                             selectedPeriod = sel.type,
-                            selectedRoom = sel.selectedRoom,
+                            selectedRoom = effectiveRoom,
                             availableRooms = distinctRooms,
                             roomSummaries = allRoomsReport.byRoom,
                             customStart = sel.customStart,
@@ -168,10 +190,11 @@ class DashboardViewModel(
     class Factory(
         private val observationRepository: ObservationRepository,
         private val settingsRepository: SettingsRepository,
+        private val errorLogStore: ErrorLogStore,
         private val timeProvider: TimeProvider
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            DashboardViewModel(observationRepository, settingsRepository, timeProvider) as T
+            DashboardViewModel(observationRepository, settingsRepository, errorLogStore, timeProvider) as T
     }
 }

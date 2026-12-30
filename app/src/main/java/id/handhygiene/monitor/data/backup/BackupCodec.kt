@@ -4,7 +4,18 @@ import id.handhygiene.monitor.data.local.entity.DraftEvaluationEntity
 import id.handhygiene.monitor.data.local.entity.ObservationEntity
 import id.handhygiene.monitor.data.local.entity.PersonnelIdentityEntity
 import id.handhygiene.monitor.data.local.entity.PersonnelNameAliasEntity
+import id.handhygiene.monitor.domain.model.GloveUsage
+import id.handhygiene.monitor.domain.model.HandHygieneMethod
+import id.handhygiene.monitor.domain.model.Profession
+import id.handhygiene.monitor.domain.model.WhoMoment
 import java.security.MessageDigest
+import java.util.UUID
+
+data class BackupSettingsSnapshot(
+    val hospitalName: String = "",
+    val unitName: String = "",
+    val timeZoneId: String = "Asia/Jakarta"
+)
 
 data class BackupPayload(
     val formatVersion: Int = CURRENT_FORMAT_VERSION,
@@ -12,7 +23,8 @@ data class BackupPayload(
     val personnel: List<PersonnelIdentityEntity>,
     val aliases: List<PersonnelNameAliasEntity>,
     val observations: List<ObservationEntity>,
-    val drafts: List<DraftEvaluationEntity> = emptyList()
+    val drafts: List<DraftEvaluationEntity> = emptyList(),
+    val settings: BackupSettingsSnapshot? = null
 ) {
     companion object {
         const val CURRENT_FORMAT_VERSION = 3
@@ -41,7 +53,8 @@ object BackupCodec {
     }
 
     fun decode(rawJson: String): BackupPayload {
-        val rootObj = MiniJsonParser(rawJson).parseObject()
+        val cleanedJson = rawJson.removePrefix("\uFEFF")
+        val rootObj = MiniJsonParser(cleanedJson).parseObject()
         val app = rootObj["app"] as? String
             ?: throw IllegalArgumentException("File backup tidak dikenali (field 'app' tidak ditemukan).")
         if (app != BackupPayload.APP_SIGNATURE) {
@@ -50,34 +63,36 @@ object BackupCodec {
 
         val version = (rootObj["formatVersion"] as? Number)?.toInt()
             ?: throw IllegalArgumentException("Versi format backup tidak valid.")
-        if (version > BackupPayload.CURRENT_FORMAT_VERSION) {
-            throw IllegalArgumentException("Versi backup ($version) lebih baru dari versi aplikasi ini.")
+        if (version < 1 || version > BackupPayload.CURRENT_FORMAT_VERSION) {
+            throw IllegalArgumentException("Versi backup ($version) tidak didukung oleh versi aplikasi ini.")
         }
 
         val exportedAt = (rootObj["exportedAtEpochMs"] as? Number)?.toLong() ?: 0L
-        val expectedHash = rootObj["sha256"] as? String
+        val expectedHash = (rootObj["sha256"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: throw IllegalArgumentException("Checksum integritas (sha256) backup tidak ditemukan.")
         val dataObj = rootObj["data"] as? Map<*, *>
             ?: throw IllegalArgumentException("Isi data backup tidak ditemukan atau rusak.")
 
-        // Recompute canonical body JSON when verifying checksum by extracting exact substring if present.
-        if (expectedHash != null) {
-            val marker = "\"data\":"
-            val idx = rawJson.indexOf(marker)
-            if (idx >= 0) {
-                val slice = rawJson.substring(idx + marker.length).trimEnd().removeSuffix("}").trim()
-                val actualHash = sha256Hex(slice)
-                if (!actualHash.equals(expectedHash, ignoreCase = true)) {
-                    throw IllegalArgumentException("Pemeriksaan integritas (checksum) backup gagal. File mungkin rusak atau terpotong.")
-                }
-            }
+        // Verify SHA-256 checksum strictly against the exact "data" JSON slice.
+        val marker = "\"data\":"
+        val idx = cleanedJson.indexOf(marker)
+        if (idx < 0) {
+            throw IllegalArgumentException("Struktur blok 'data' backup tidak valid.")
+        }
+        val slice = cleanedJson.substring(idx + marker.length).trimEnd().removeSuffix("}").trim()
+        val actualHash = sha256Hex(slice)
+        if (!actualHash.equals(expectedHash, ignoreCase = true)) {
+            throw IllegalArgumentException("Pemeriksaan integritas (checksum) backup gagal. File mungkin rusak atau terpotong.")
         }
 
         val personnel = parseList(dataObj["personnel"]).map { m ->
+            val id = m.reqUuid("id")
+            val prof = m.reqString("profession").also { Profession.fromCode(it) }
             PersonnelIdentityEntity(
-                id = m.reqString("id"),
+                id = id,
                 displayName = m.reqString("displayName"),
                 normalizedName = m.reqString("normalizedName"),
-                profession = m.reqString("profession"),
+                profession = prof,
                 professionDetail = m.optString("professionDetail"),
                 isActive = m.reqBool("isActive"),
                 createdAtEpochMs = m.reqLong("createdAtEpochMs"),
@@ -87,8 +102,8 @@ object BackupCodec {
 
         val aliases = parseList(dataObj["aliases"]).map { m ->
             PersonnelNameAliasEntity(
-                id = m.reqString("id"),
-                personnelId = m.reqString("personnelId"),
+                id = m.reqUuid("id"),
+                personnelId = m.reqUuid("personnelId"),
                 rawAlias = m.reqString("rawAlias"),
                 normalizedAlias = m.reqString("normalizedAlias"),
                 createdAtEpochMs = m.reqLong("createdAtEpochMs")
@@ -96,44 +111,66 @@ object BackupCodec {
         }
 
         val observations = parseList(dataObj["observations"]).map { m ->
+            val performed = m.reqBool("handHygienePerformed")
+            val methodCode = m.reqString("method")
+            val parsedMethod = HandHygieneMethod.fromCode(methodCode)
+            val isClinicallyValid = if (performed) {
+                parsedMethod == HandHygieneMethod.ALCOHOL_BASED_HANDRUB ||
+                    parsedMethod == HandHygieneMethod.SOAP_AND_WATER
+            } else {
+                parsedMethod == HandHygieneMethod.NOT_APPLICABLE
+            }
+            if (!isClinicallyValid) {
+                throw IllegalArgumentException("Data observasi tidak konsisten (performed=$performed, method=$methodCode).")
+            }
             ObservationEntity(
-                id = m.reqString("id"),
-                personnelId = m.optString("personnelId"),
-                profession = m.reqString("profession"),
+                id = m.reqUuid("id"),
+                personnelId = m.optUuid("personnelId"),
+                profession = m.reqString("profession").also { Profession.fromCode(it) },
                 professionDetail = m.optString("professionDetail"),
                 observedNameInput = m.optString("observedNameInput"),
                 observedAtEpochMs = m.reqLong("observedAtEpochMs"),
-                moment = m.reqString("moment"),
-                handHygienePerformed = m.reqBool("handHygienePerformed"),
-                method = m.reqString("method"),
-                glovesUsed = m.reqString("glovesUsed"),
+                moment = m.reqString("moment").also { WhoMoment.fromCode(it) },
+                handHygienePerformed = performed,
+                method = methodCode,
+                glovesUsed = m.reqString("glovesUsed").also { GloveUsage.fromCode(it) },
                 notes = m.optString("notes"),
                 createdAtEpochMs = m.reqLong("createdAtEpochMs"),
                 updatedAtEpochMs = m.reqLong("updatedAtEpochMs"),
                 deletedAtEpochMs = m.optLong("deletedAtEpochMs"),
-                batchId = m.optString("batchId"),
+                batchId = m.optUuid("batchId"),
                 room = m.optString("room")
             )
         }
 
         val drafts = parseList(dataObj["drafts"]).map { m ->
             DraftEvaluationEntity(
-                id = m.reqString("id"),
-                personnelId = m.optString("personnelId"),
-                profession = m.optString("profession"),
+                id = m.reqUuid("id"),
+                personnelId = m.optUuid("personnelId"),
+                profession = m.optString("profession")?.also { Profession.fromCode(it) },
                 professionDetail = m.optString("professionDetail"),
                 observedNameInput = m.optString("observedNameInput"),
                 observedAtEpochMs = m.reqLong("observedAtEpochMs"),
-                m1Method = m.optString("m1Method"),
-                m2Method = m.optString("m2Method"),
-                m3Method = m.optString("m3Method"),
-                m3Gloves = m.optString("m3Gloves"),
-                m4Method = m.optString("m4Method"),
-                m5Method = m.optString("m5Method"),
+                m1Method = m.optString("m1Method")?.also { HandHygieneMethod.fromCode(it) },
+                m2Method = m.optString("m2Method")?.also { HandHygieneMethod.fromCode(it) },
+                m3Method = m.optString("m3Method")?.also { HandHygieneMethod.fromCode(it) },
+                m3Gloves = m.optString("m3Gloves")?.also { GloveUsage.fromCode(it) },
+                m4Method = m.optString("m4Method")?.also { HandHygieneMethod.fromCode(it) },
+                m5Method = m.optString("m5Method")?.also { HandHygieneMethod.fromCode(it) },
                 room = m.optString("room"),
                 notes = m.optString("notes"),
                 createdAtEpochMs = m.reqLong("createdAtEpochMs"),
                 updatedAtEpochMs = m.reqLong("updatedAtEpochMs")
+            )
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        val settingsMap = dataObj["settings"] as? Map<String, Any?>
+        val settingsSnapshot = settingsMap?.let { sm ->
+            BackupSettingsSnapshot(
+                hospitalName = sm.optString("hospitalName").orEmpty(),
+                unitName = sm.optString("unitName").orEmpty(),
+                timeZoneId = sm.optString("timeZoneId").orEmpty().ifBlank { "Asia/Jakarta" }
             )
         }
 
@@ -143,7 +180,8 @@ object BackupCodec {
             personnel = personnel,
             aliases = aliases,
             observations = observations,
-            drafts = drafts
+            drafts = drafts,
+            settings = settingsSnapshot
         )
     }
 
@@ -217,7 +255,15 @@ object BackupCodec {
             append("\"updatedAtEpochMs\":${d.updatedAtEpochMs}")
             append("}")
         }
-        append("]}")
+        append("]")
+        payload.settings?.let { s ->
+            append(",\"settings\":{")
+            appendField("hospitalName", s.hospitalName); append(",")
+            appendField("unitName", s.unitName); append(",")
+            appendField("timeZoneId", s.timeZoneId)
+            append("}")
+        }
+        append("}")
     }
 
     private fun StringBuilder.appendField(key: String, value: String) {
@@ -267,8 +313,22 @@ object BackupCodec {
     private fun Map<String, Any?>.reqString(key: String): String =
         this[key] as? String ?: throw IllegalArgumentException("Field '$key' hilang atau tidak valid.")
 
+    private fun Map<String, Any?>.reqUuid(key: String): String {
+        val raw = reqString(key)
+        runCatching { UUID.fromString(raw) }
+            .getOrElse { throw IllegalArgumentException("Field '$key' bukan UUID yang valid.") }
+        return raw
+    }
+
     private fun Map<String, Any?>.optString(key: String): String? =
         this[key] as? String
+
+    private fun Map<String, Any?>.optUuid(key: String): String? {
+        val raw = optString(key) ?: return null
+        runCatching { UUID.fromString(raw) }
+            .getOrElse { throw IllegalArgumentException("Field '$key' bukan UUID yang valid.") }
+        return raw
+    }
 
     private fun Map<String, Any?>.reqBool(key: String): Boolean =
         this[key] as? Boolean ?: throw IllegalArgumentException("Field '$key' hilang atau tidak valid.")

@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -353,10 +354,12 @@ fun CustomDateRangeDialog(
     onDismiss: () -> Unit,
     onApply: (LocalDate, LocalDate) -> Unit
 ) {
-    var startDate by remember { mutableStateOf(initialStart) }
-    var endDate by remember { mutableStateOf(initialEnd) }
-    var showStartPicker by remember { mutableStateOf(false) }
-    var showEndPicker by remember { mutableStateOf(false) }
+    var startEpochDay by rememberSaveable(initialStart) { mutableStateOf(initialStart.toEpochDay()) }
+    var endEpochDay by rememberSaveable(initialEnd) { mutableStateOf(initialEnd.toEpochDay()) }
+    val startDate = LocalDate.ofEpochDay(startEpochDay)
+    val endDate = LocalDate.ofEpochDay(endEpochDay)
+    var showStartPicker by rememberSaveable { mutableStateOf(false) }
+    var showEndPicker by rememberSaveable { mutableStateOf(false) }
     val isInvalid = startDate.isAfter(endDate)
 
     AlertDialog(
@@ -421,7 +424,7 @@ fun CustomDateRangeDialog(
             initialDate = startDate,
             onDismiss = { showStartPicker = false },
             onDateSelected = {
-                startDate = it
+                startEpochDay = it.toEpochDay()
                 showStartPicker = false
             }
         )
@@ -432,7 +435,7 @@ fun CustomDateRangeDialog(
             initialDate = endDate,
             onDismiss = { showEndPicker = false },
             onDateSelected = {
-                endDate = it
+                endEpochDay = it.toEpochDay()
                 showEndPicker = false
             }
         )

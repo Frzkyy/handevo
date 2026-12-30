@@ -91,7 +91,9 @@ data class SaveObservationBatchCommand(
 data class DatabaseHealth(
     val personnelCount: Int,
     val activeObservationCount: Int,
-    val draftCount: Int = 0
+    val draftCount: Int = 0,
+    val isWalActive: Boolean = true,
+    val integrityOk: Boolean = true
 )
 
 data class SaveDraftCommand(
@@ -135,4 +137,5 @@ interface ObservationRepository {
 interface SettingsRepository {
     val settingsFlow: Flow<AppSettings>
     suspend fun updateSettings(settings: AppSettings)
+    suspend fun recordAutoBackupResult(epochMs: Long, location: String)
 }

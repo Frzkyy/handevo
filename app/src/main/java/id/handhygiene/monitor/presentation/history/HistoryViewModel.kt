@@ -3,6 +3,7 @@ package id.handhygiene.monitor.presentation.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import id.handhygiene.monitor.data.logging.ErrorLogStore
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.calculator.EvaluationSession
 import id.handhygiene.monitor.domain.model.DraftEvaluation
@@ -45,6 +46,7 @@ class HistoryViewModel(
     private val observationRepository: ObservationRepository,
     private val draftRepository: DraftRepository,
     private val settingsRepository: SettingsRepository,
+    private val errorLogStore: ErrorLogStore,
     private val timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -86,13 +88,18 @@ class HistoryViewModel(
                         observationRepository.observeInRange(range),
                         draftRepository.observeInRange(range)
                     ) { rows, drafts ->
-                        Quad(date, rows, drafts, query)
+                        Result.success(Quad(date, rows, drafts, query))
+                    }.catch { err ->
+                        emit(Result.failure(err))
                     }
                 }
-                .catch { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
-                }
-                .collect { (date, allRows, allDrafts, q) ->
+                .collect { result ->
+                    result.onFailure { err ->
+                        errorLogStore.record("HistoryViewModel", err)
+                        _uiState.update { it.copy(isLoading = false, errorMessage = "Gagal memuat riwayat. Lihat detail di Debug Mode.") }
+                        return@collect
+                    }
+                    val (date, allRows, allDrafts, q) = result.getOrThrow()
                     val allSessions = ComplianceCalculator.groupIntoSessions(allRows).sortedByDescending { it.observedAt }
                     val filteredSessions = if (q.isEmpty()) {
                         allSessions
@@ -151,8 +158,10 @@ class HistoryViewModel(
     }
 
     fun onNextDay() {
+        val today = timeProvider.today(zoneFlow.value)
+        if (!selectedDateFlow.value.isBefore(today)) return
         val next = selectedDateFlow.value.plusDays(1)
-        followToday = next == timeProvider.today(zoneFlow.value)
+        followToday = next == today
         selectedDateFlow.value = next
     }
 
@@ -184,7 +193,10 @@ class HistoryViewModel(
         viewModelScope.launch {
             runCatching { draftRepository.deleteDraft(target.id) }
                 .onSuccess { _uiState.update { it.copy(deleteDraftTarget = null) } }
-                .onFailure { err -> _uiState.update { it.copy(deleteDraftTarget = null, errorMessage = err.message) } }
+                .onFailure { err ->
+                    errorLogStore.record("HistoryViewModel.onConfirmDeleteDraft", err)
+                    _uiState.update { it.copy(deleteDraftTarget = null, errorMessage = "Gagal menghapus data sementara.") }
+                }
         }
     }
 
@@ -194,10 +206,11 @@ class HistoryViewModel(
         private val observationRepository: ObservationRepository,
         private val draftRepository: DraftRepository,
         private val settingsRepository: SettingsRepository,
+        private val errorLogStore: ErrorLogStore,
         private val timeProvider: TimeProvider
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            HistoryViewModel(observationRepository, draftRepository, settingsRepository, timeProvider) as T
+            HistoryViewModel(observationRepository, draftRepository, settingsRepository, errorLogStore, timeProvider) as T
     }
 }

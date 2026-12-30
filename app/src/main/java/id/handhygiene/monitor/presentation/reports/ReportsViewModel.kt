@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import id.handhygiene.monitor.data.exporter.ReportExporter
+import id.handhygiene.monitor.data.logging.ErrorLogStore
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.calculator.ComplianceReport
 import id.handhygiene.monitor.domain.model.AppSettings
@@ -30,6 +31,7 @@ sealed interface ExportStatus {
     data object Idle : ExportStatus
     data object Exporting : ExportStatus
     data class Saved(val fileName: String) : ExportStatus
+    data class Shared(val fileName: String) : ExportStatus
     data class ReadyToShare(val fileName: String, val shareUri: Uri) : ExportStatus
     data object Cancelled : ExportStatus
     data class Error(val message: String) : ExportStatus
@@ -52,6 +54,7 @@ class ReportsViewModel(
     private val observationRepository: ObservationRepository,
     private val settingsRepository: SettingsRepository,
     private val reportExporter: ReportExporter,
+    private val errorLogStore: ErrorLogStore,
     private val timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -61,6 +64,8 @@ class ReportsViewModel(
     private val periodTypeFlow = MutableStateFlow(ReportPeriodType.THIS_MONTH)
     private val customRangeFlow = MutableStateFlow(todayInit to todayInit)
     private val settingsFlow = MutableStateFlow(AppSettings())
+    private val refreshFlow = MutableStateFlow(0L)
+    @Volatile
     private var currentRange: TimeRange =
         PeriodBoundaryCalculator.calculate(ReportPeriodType.THIS_MONTH, todayInit, initialZone)
 
@@ -78,7 +83,7 @@ class ReportsViewModel(
         }
 
         viewModelScope.launch {
-            combine(periodTypeFlow, customRangeFlow, settingsFlow) { type, custom, settings ->
+            combine(periodTypeFlow, customRangeFlow, settingsFlow, refreshFlow) { type, custom, settings, _ ->
                 Triple(type, custom, settings)
             }
                 .flatMapLatest { (type, custom, settings) ->
@@ -94,18 +99,24 @@ class ReportsViewModel(
                     currentRange = range
                     observationRepository.observeInRange(range)
                         .combine(MutableStateFlow(range to zone)) { rows, pair ->
-                            Triple(rows, pair.first, pair.second)
+                            Result.success(Triple(rows, pair.first, pair.second))
+                        }
+                        .catch { err ->
+                            emit(Result.failure(err))
                         }
                 }
-                .catch { err ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            exportStatus = ExportStatus.Error(err.message ?: "Gagal memuat pratinjau.")
-                        )
+                .collect { result ->
+                    result.onFailure { err ->
+                        errorLogStore.record("ReportsViewModel.observe", err)
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                exportStatus = ExportStatus.Error("Gagal memuat pratinjau laporan. Lihat detail di Debug Mode.")
+                            )
+                        }
+                        return@collect
                     }
-                }
-                .collect { (rows, range, zone) ->
+                    val (rows, range, zone) = result.getOrThrow()
                     val report = ComplianceCalculator.calculate(rows, range, zone)
                     _uiState.update {
                         it.copy(
@@ -117,6 +128,10 @@ class ReportsViewModel(
                     }
                 }
         }
+    }
+
+    fun onRefreshDateBoundary() {
+        refreshFlow.value = System.nanoTime()
     }
 
     fun onPeriodSelected(period: ReportPeriodType) {
@@ -157,10 +172,11 @@ class ReportsViewModel(
             }.onSuccess { result ->
                 _uiState.update { it.copy(exportStatus = ExportStatus.Saved(result.fileName)) }
             }.onFailure { err ->
+                errorLogStore.record("ReportsViewModel.onSaveDestinationSelected", err)
                 _uiState.update {
                     it.copy(
                         exportStatus = ExportStatus.Error(
-                            err.message ?: "File tidak dapat disimpan. Periksa lokasi penyimpanan dan coba lagi."
+                            "File tidak dapat disimpan. Periksa lokasi penyimpanan atau lihat detail di Debug Mode."
                         )
                     )
                 }
@@ -181,10 +197,11 @@ class ReportsViewModel(
                     it.copy(exportStatus = ExportStatus.ReadyToShare(result.fileName, result.shareUri))
                 }
             }.onFailure { err ->
+                errorLogStore.record("ReportsViewModel.onGenerateForShare", err)
                 _uiState.update {
                     it.copy(
                         exportStatus = ExportStatus.Error(
-                            err.message ?: "Gagal menyiapkan file Excel untuk dibagikan."
+                            "Gagal menyiapkan file Excel untuk dibagikan. Lihat detail di Debug Mode."
                         )
                     )
                 }
@@ -193,7 +210,7 @@ class ReportsViewModel(
     }
 
     fun onShareLaunched(fileName: String) {
-        _uiState.update { it.copy(exportStatus = ExportStatus.Saved(fileName)) }
+        _uiState.update { it.copy(exportStatus = ExportStatus.Shared(fileName)) }
     }
 
     fun onExportError(message: String) {
@@ -208,10 +225,11 @@ class ReportsViewModel(
         private val observationRepository: ObservationRepository,
         private val settingsRepository: SettingsRepository,
         private val reportExporter: ReportExporter,
+        private val errorLogStore: ErrorLogStore,
         private val timeProvider: TimeProvider
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            ReportsViewModel(observationRepository, settingsRepository, reportExporter, timeProvider) as T
+            ReportsViewModel(observationRepository, settingsRepository, reportExporter, errorLogStore, timeProvider) as T
     }
 }

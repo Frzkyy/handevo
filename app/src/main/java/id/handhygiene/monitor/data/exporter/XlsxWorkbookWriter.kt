@@ -13,12 +13,15 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.io.StringReader
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.ZoneId
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import javax.xml.parsers.DocumentBuilderFactory
+import org.xml.sax.InputSource
 
 /**
  * Zero-dependency ECMA-376 SpreadsheetML (.xlsx) writer tailored for hospital reports.
@@ -58,6 +61,7 @@ object XlsxWorkbookWriter {
     private const val STYLE_TEXT_CENTER_ALT = 18
     private const val STYLE_COMPLIANT = 19
     private const val STYLE_NON_COMPLIANT = 20
+    private const val STYLE_KPI_VALUE_DASH = 21
 
     data class WorkbookData(
         val records: List<ObservationWithPersonnel>,
@@ -228,6 +232,18 @@ object XlsxWorkbookWriter {
                     val target = match.groupValues[1].trimStart('/')
                     if (zip.getEntry("xl/$target") == null) return false
                 }
+
+                // Verify XML well-formedness of workbook, rels, and all chart files
+                val dbf = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+                val entries = zip.entries().toList()
+                for (entry in entries) {
+                    if (entry.name.endsWith(".xml") || entry.name.endsWith(".rels")) {
+                        val content = zip.getInputStream(entry)
+                            .bufferedReader(StandardCharsets.UTF_8)
+                            .use { it.readText() }
+                        dbf.newDocumentBuilder().parse(InputSource(StringReader(content)))
+                    }
+                }
                 true
             }
         }.getOrDefault(false)
@@ -282,7 +298,7 @@ object XlsxWorkbookWriter {
                 num(overall.total.toDouble(), STYLE_KPI_VALUE_INT),
                 str("", STYLE_DEFAULT),
                 str("Tingkat Kepatuhan (5/5)", STYLE_KPI_LABEL),
-                pctOrDash(overall.complianceRatePercent, STYLE_KPI_VALUE_PCT, STYLE_TEXT_CENTER)
+                pctOrDash(overall.complianceRatePercent, STYLE_KPI_VALUE_PCT, STYLE_KPI_VALUE_DASH)
             ),
             height = 24.0
         )
@@ -330,7 +346,7 @@ object XlsxWorkbookWriter {
         sheet.addRow(
             listOf(
                 str("Profesi", STYLE_TABLE_HEADER),
-                str("Total Peluang", STYLE_TABLE_HEADER),
+                str("Total Tenkes", STYLE_TABLE_HEADER),
                 str("Patuh", STYLE_TABLE_HEADER),
                 str("Tidak Patuh", STYLE_TABLE_HEADER),
                 str("Kepatuhan (%)", STYLE_TABLE_HEADER)
@@ -403,25 +419,30 @@ object XlsxWorkbookWriter {
                 str("Keterangan", STYLE_TABLE_HEADER),
                 str("", STYLE_TABLE_HEADER)
             ),
-            height = 22.0
+            height = 22.0,
+            mergeCols = 4 to 5
         )
         sheet.addRow(
             listOf(
                 str("Handrub (alkohol)", STYLE_TEXT),
                 num(md.handrubCount.toDouble(), STYLE_INT),
                 pctOrDash(md.handrubPercent, STYLE_PERCENT, STYLE_TEXT_CENTER),
-                str("Dari ${md.performedTotal} tindakan dilakukan", STYLE_NOTE)
+                str("Dari ${md.performedTotal} tindakan dilakukan", STYLE_TEXT_WRAP),
+                str("", STYLE_TEXT_WRAP)
             ),
-            height = 19.0
+            height = 20.0,
+            mergeCols = 4 to 5
         )
         sheet.addRow(
             listOf(
-                str("Sabun dan air", STYLE_TEXT_ALT),
+                str("Handwash (sabun & air)", STYLE_TEXT_ALT),
                 num(md.soapAndWaterCount.toDouble(), STYLE_INT_ALT),
                 pctOrDash(md.soapAndWaterPercent, STYLE_PERCENT_ALT, STYLE_TEXT_CENTER_ALT),
-                str("Dari ${md.performedTotal} tindakan dilakukan", STYLE_NOTE)
+                str("Dari ${md.performedTotal} tindakan dilakukan", STYLE_TEXT_WRAP_ALT),
+                str("", STYLE_TEXT_WRAP_ALT)
             ),
-            height = 19.0
+            height = 20.0,
+            mergeCols = 4 to 5
         )
         sheet.addBlankRow()
 
@@ -435,34 +456,41 @@ object XlsxWorkbookWriter {
                 str("Catatan", STYLE_TABLE_HEADER),
                 str("", STYLE_TABLE_HEADER)
             ),
-            height = 22.0
+            height = 22.0,
+            mergeCols = 4 to 5
         )
         sheet.addRow(
             listOf(
                 str("Ya", STYLE_TEXT),
                 num(gd.yesCount.toDouble(), STYLE_INT),
                 pctOrDash(gd.yesPercent, STYLE_PERCENT, STYLE_TEXT_CENTER),
-                str("Tidak menggantikan kebersihan tangan", STYLE_NOTE)
+                str("Tidak menggantikan kebersihan tangan", STYLE_TEXT_WRAP),
+                str("", STYLE_TEXT_WRAP)
             ),
-            height = 19.0
+            height = 20.0,
+            mergeCols = 4 to 5
         )
         sheet.addRow(
             listOf(
                 str("Tidak", STYLE_TEXT_ALT),
                 num(gd.noCount.toDouble(), STYLE_INT_ALT),
                 pctOrDash(gd.noPercent, STYLE_PERCENT_ALT, STYLE_TEXT_CENTER_ALT),
-                str("", STYLE_NOTE)
+                str("-", STYLE_TEXT_WRAP_ALT),
+                str("", STYLE_TEXT_WRAP_ALT)
             ),
-            height = 19.0
+            height = 20.0,
+            mergeCols = 4 to 5
         )
         sheet.addRow(
             listOf(
                 str("Tidak Berlaku", STYLE_TEXT),
                 num(gd.notApplicableCount.toDouble(), STYLE_INT),
                 str("-", STYLE_TEXT_CENTER),
-                str("Dikecualikan dari penyebut persentase", STYLE_NOTE)
+                str("Dikecualikan dari penyebut persentase", STYLE_TEXT_WRAP),
+                str("", STYLE_TEXT_WRAP)
             ),
-            height = 19.0
+            height = 20.0,
+            mergeCols = 4 to 5
         )
 
         sheet.addBlankRow()
@@ -480,7 +508,7 @@ object XlsxWorkbookWriter {
     // Sheet 2 — Detail Observasi (Anonim — hanya profesi/pekerjaan, tanpa nama)
     // -------------------------------------------------------------------------
     private fun buildDetailSheet(data: WorkbookData): String {
-        val widths = listOf(6.0, 38.0, 13.0, 9.0, 22.0, 26.0, 30.0, 16.0, 16.0, 20.0, 36.0)
+        val widths = listOf(6.0, 12.0, 38.0, 13.0, 9.0, 22.0, 26.0, 30.0, 16.0, 16.0, 20.0, 36.0)
         val sheet = SheetBuilder(colWidths = widths)
         sheet.addRow(listOf(str("DETAIL OBSERVASI KEBERSIHAN TANGAN (ANONIM)", STYLE_TITLE)), height = 26.0, mergeToCol = widths.size)
         sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Tanpa nama tenaga kesehatan/pasien (hanya profesi & ruangan)", STYLE_SUBTITLE)), height = 19.0, mergeToCol = widths.size)
@@ -490,6 +518,7 @@ object XlsxWorkbookWriter {
         sheet.addRow(
             listOf(
                 str("No.", STYLE_TABLE_HEADER),
+                str("Sesi", STYLE_TABLE_HEADER),
                 str("Observation ID", STYLE_TABLE_HEADER),
                 str("Tanggal", STYLE_TABLE_HEADER),
                 str("Waktu", STYLE_TABLE_HEADER),
@@ -505,9 +534,12 @@ object XlsxWorkbookWriter {
         )
 
         val validRecords = data.records.filter { it.observation.deletedAt == null && it.observation.isValidOpportunity }
+        val sessionNumberByKey = LinkedHashMap<java.util.UUID, Int>()
         validRecords.forEachIndexed { idx, row ->
             val alt = idx % 2 == 1
             val obs = row.observation
+            val sessionKey = obs.batchId ?: obs.id
+            val sessionNum = sessionNumberByKey.getOrPut(sessionKey) { sessionNumberByKey.size + 1 }
             val roomText = obs.room?.trim()?.takeIf { it.isNotEmpty() }
                 ?: id.handhygiene.monitor.domain.calculator.EvaluationSession.UNASSIGNED_ROOM_LABEL
             val profText = obs.profession.displayLabel(obs.professionDetail)
@@ -524,6 +556,7 @@ object XlsxWorkbookWriter {
             sheet.addRow(
                 listOf(
                     num((idx + 1).toDouble(), if (alt) STYLE_INT_ALT else STYLE_INT),
+                    str("Sesi $sessionNum", if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
                     str(obs.id.toString(), if (alt) STYLE_TEXT_ALT else STYLE_TEXT),
                     str(PeriodBoundaryCalculator.formatLocalDate(obs.observedAt, data.zoneId), if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
                     str(PeriodBoundaryCalculator.formatLocalTime(obs.observedAt, data.zoneId), if (alt) STYLE_TEXT_CENTER_ALT else STYLE_TEXT_CENTER),
@@ -542,7 +575,7 @@ object XlsxWorkbookWriter {
         val lastRow = maxOf(headerRowNum, sheet.nextRowNumber() - 1)
         return sheet.toXml(
             freezeTopRows = headerRowNum,
-            autoFilterRef = "A$headerRowNum:K$lastRow",
+            autoFilterRef = "A$headerRowNum:L$lastRow",
             landscape = true,
             fitToWidth = 1
         )
@@ -637,14 +670,29 @@ object XlsxWorkbookWriter {
             )
         }
 
+        val totalOpportunities = data.report.byMoment.sumOf { it.breakdown.total }
+        val totalMomentCompliant = data.report.byMoment.sumOf { it.breakdown.compliant }
+        val totalMomentNonCompliant = totalOpportunities - totalMomentCompliant
+        val momentOverallRate = if (totalOpportunities == 0) null else (totalMomentCompliant.toDouble() / totalOpportunities.toDouble()) * 100.0
+        sheet.addRow(
+            listOf(
+                str("Total Peluang (5 Momen)", STYLE_KPI_LABEL),
+                num(totalOpportunities.toDouble(), STYLE_KPI_VALUE_INT),
+                num(totalMomentCompliant.toDouble(), STYLE_KPI_VALUE_INT),
+                num(totalMomentNonCompliant.toDouble(), STYLE_KPI_VALUE_INT),
+                pctOrDash(momentOverallRate, STYLE_KPI_VALUE_PCT, STYLE_KPI_VALUE_DASH)
+            ),
+            height = 22.0
+        )
+
         val overall = data.report.overall
         sheet.addRow(
             listOf(
-                str("Total Keseluruhan", STYLE_KPI_LABEL),
+                str("Total Evaluasi Penuh (5/5 Patuh)", STYLE_KPI_LABEL),
                 num(overall.total.toDouble(), STYLE_KPI_VALUE_INT),
                 num(overall.compliant.toDouble(), STYLE_KPI_VALUE_INT),
                 num(overall.nonCompliant.toDouble(), STYLE_KPI_VALUE_INT),
-                pctOrDash(overall.complianceRatePercent, STYLE_KPI_VALUE_PCT, STYLE_TEXT_CENTER)
+                pctOrDash(overall.complianceRatePercent, STYLE_KPI_VALUE_PCT, STYLE_KPI_VALUE_DASH)
             ),
             height = 22.0
         )
@@ -684,7 +732,7 @@ object XlsxWorkbookWriter {
         )
         sheet.addRow(
             listOf(
-                str("Sabun dan air", STYLE_TEXT_ALT),
+                str("Handwash (sabun & air)", STYLE_TEXT_ALT),
                 num(md.soapAndWaterCount.toDouble(), STYLE_INT_ALT),
                 pctOrDash(md.soapAndWaterPercent, STYLE_PERCENT_ALT, STYLE_TEXT_CENTER_ALT),
                 str("Penyebut: seluruh tindakan dilakukan (${md.performedTotal})", STYLE_TEXT_WRAP_ALT)
@@ -765,12 +813,12 @@ object XlsxWorkbookWriter {
         trendRows: List<TrendPoint>,
         roomRows: List<id.handhygiene.monitor.domain.calculator.RoomCompliance>
     ): String {
-        val widths = listOf(28.0, 16.0, 16.0, 16.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0)
+        val widths = listOf(28.0, 16.0, 16.0, 16.0, 14.0, 14.0, 14.0, 14.0, 14.0)
         val sheet = SheetBuilder(colWidths = widths)
         // Row 1
-        sheet.addRow(listOf(str("GRAFIK KEPATUHAN KEBERSIHAN TANGAN — HANDEVO", STYLE_TITLE)), height = 26.0, mergeToCol = 6)
+        sheet.addRow(listOf(str("GRAFIK KEPATUHAN KEBERSIHAN TANGAN — HANDEVO", STYLE_TITLE)), height = 26.0, mergeToCol = 9)
         // Row 2
-        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Grafik Excel otomatis dari data di bawah", STYLE_SUBTITLE)), height = 19.0, mergeToCol = 6)
+        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Grafik Excel otomatis dari data di bawah", STYLE_SUBTITLE)), height = 19.0, mergeToCol = 9)
         // Row 3
         sheet.addBlankRow()
         // Row 4
@@ -865,14 +913,14 @@ object XlsxWorkbookWriter {
         spec: RoomSheetSpec,
         trendRows: List<TrendPoint>
     ): Pair<String, Int> {
-        val widths = listOf(30.0, 16.0, 16.0, 16.0, 18.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0, 14.0)
+        val widths = listOf(30.0, 16.0, 16.0, 16.0, 18.0, 14.0, 14.0, 14.0, 14.0)
         val sheet = SheetBuilder(colWidths = widths)
         val r = spec.report
 
         // Row 1
-        sheet.addRow(listOf(str("LAPORAN RUANGAN: ${spec.roomLabel.uppercase()}", STYLE_TITLE)), height = 26.0, mergeToCol = 5)
+        sheet.addRow(listOf(str("LAPORAN RUANGAN: ${spec.roomLabel.uppercase()}", STYLE_TITLE)), height = 26.0, mergeToCol = 9)
         // Row 2
-        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Anonim (tanpa nama tenkes/pasien)", STYLE_SUBTITLE)), height = 19.0, mergeToCol = 5)
+        sheet.addRow(listOf(str("Periode: ${PeriodBoundaryCalculator.formatPeriodLabel(data.timeRange)}  •  Anonim (tanpa nama tenkes/pasien)", STYLE_SUBTITLE)), height = 19.0, mergeToCol = 9)
         // Row 3
         sheet.addBlankRow()
         // Row 4
@@ -884,7 +932,7 @@ object XlsxWorkbookWriter {
                 num(r.overall.total.toDouble(), STYLE_KPI_VALUE_INT),
                 str("", STYLE_DEFAULT),
                 str("Tingkat Kepatuhan (5/5)", STYLE_KPI_LABEL),
-                pctOrDash(r.overall.complianceRatePercent, STYLE_KPI_VALUE_PCT, STYLE_TEXT_CENTER)
+                pctOrDash(r.overall.complianceRatePercent, STYLE_KPI_VALUE_PCT, STYLE_KPI_VALUE_DASH)
             ),
             height = 24.0
         )
@@ -1028,7 +1076,7 @@ object XlsxWorkbookWriter {
           xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">
   <xdr:twoCellAnchor>
     <xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
-    <xdr:to><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:to><xdr:col>4</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
     <xdr:graphicFrame macro="">
       <xdr:nvGraphicFramePr>
         <xdr:cNvPr id="2" name="Batang Kepatuhan Total"/>
@@ -1042,8 +1090,8 @@ object XlsxWorkbookWriter {
     <xdr:clientData/>
   </xdr:twoCellAnchor>
   <xdr:twoCellAnchor>
-    <xdr:from><xdr:col>5</xdr:col><xdr:colOff>120000</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
-    <xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:from><xdr:col>4</xdr:col><xdr:colOff>120000</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
     <xdr:graphicFrame macro="">
       <xdr:nvGraphicFramePr>
         <xdr:cNvPr id="3" name="Batang 5 Momen WHO"/>
@@ -1058,7 +1106,7 @@ object XlsxWorkbookWriter {
   </xdr:twoCellAnchor>
   <xdr:twoCellAnchor>
     <xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
-    <xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r3</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r3</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
     <xdr:graphicFrame macro="">
       <xdr:nvGraphicFramePr>
         <xdr:cNvPr id="4" name="Trend Kepatuhan"/>
@@ -1073,7 +1121,7 @@ object XlsxWorkbookWriter {
   </xdr:twoCellAnchor>
   <xdr:twoCellAnchor>
     <xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
-    <xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r5</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r5</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
     <xdr:graphicFrame macro="">
       <xdr:nvGraphicFramePr>
         <xdr:cNvPr id="5" name="Kepatuhan per Ruangan"/>
@@ -1100,7 +1148,7 @@ object XlsxWorkbookWriter {
           xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">
   <xdr:twoCellAnchor>
     <xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
-    <xdr:to><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:to><xdr:col>4</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
     <xdr:graphicFrame macro="">
       <xdr:nvGraphicFramePr>
         <xdr:cNvPr id="2" name="5 Momen - $safeRoom"/>
@@ -1114,8 +1162,8 @@ object XlsxWorkbookWriter {
     <xdr:clientData/>
   </xdr:twoCellAnchor>
   <xdr:twoCellAnchor>
-    <xdr:from><xdr:col>5</xdr:col><xdr:colOff>120000</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
-    <xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:from><xdr:col>4</xdr:col><xdr:colOff>120000</xdr:colOff><xdr:row>$r0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$r1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
     <xdr:graphicFrame macro="">
       <xdr:nvGraphicFramePr>
         <xdr:cNvPr id="3" name="Trend - $safeRoom"/>
@@ -1322,9 +1370,11 @@ object XlsxWorkbookWriter {
     // Helpers & OOXML builders
     // -------------------------------------------------------------------------
     private fun estimateRowHeight(vararg texts: String): Double {
-        val maxLen = texts.maxOfOrNull { it.length } ?: 0
-        val lines = (maxLen / 34) + 1
-        return (lines.coerceIn(1, 6) * 15.0 + 6.0)
+        val maxLines = texts.maxOfOrNull { text ->
+            if (text.isEmpty()) 1
+            else text.split('\n').sumOf { line -> (line.length / 34) + 1 }
+        } ?: 1
+        return (maxLines.coerceIn(1, 8) * 15.0 + 6.0)
     }
 
     private fun str(value: String, style: Int): Cell = Cell.Str(value, style)
@@ -1346,7 +1396,12 @@ object XlsxWorkbookWriter {
 
         fun nextRowNumber(): Int = currentRow
 
-        fun addRow(cells: List<Cell>, height: Double? = null, mergeToCol: Int? = null) {
+        fun addRow(
+            cells: List<Cell>,
+            height: Double? = null,
+            mergeToCol: Int? = null,
+            mergeCols: Pair<Int, Int>? = null
+        ) {
             val r = currentRow++
             val rowCells = if (mergeToCol != null && cells.size < mergeToCol) {
                 cells + List(mergeToCol - cells.size) { Cell.Str("", cells.first().style) }
@@ -1356,6 +1411,9 @@ object XlsxWorkbookWriter {
             rows.add(RowData(r, rowCells, height))
             if (mergeToCol != null && mergeToCol > 1) {
                 merges.add("A$r:${colLetter(mergeToCol)}$r")
+            }
+            if (mergeCols != null && mergeCols.second > mergeCols.first) {
+                merges.add("${colLetter(mergeCols.first)}$r:${colLetter(mergeCols.second)}$r")
             }
         }
 
@@ -1376,6 +1434,9 @@ object XlsxWorkbookWriter {
                 """ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""""
             } else ""
             sb.append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"$rNs>""")
+            if (fitToWidth > 0) {
+                sb.append("""<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>""")
+            }
             sb.append("""<sheetViews><sheetView workbookViewId="0">""")
             if (freezeTopRows > 0) {
                 sb.append("""<pane ySplit="$freezeTopRows" topLeftCell="A${freezeTopRows + 1}" activePane="bottomLeft" state="frozen"/>""")
@@ -1474,7 +1535,7 @@ object XlsxWorkbookWriter {
      * - Ensures case-insensitive uniqueness against [usedNamesLower]
      */
     internal fun sanitizeUniqueSheetName(raw: String, usedNamesLower: MutableSet<String>): String {
-        val cleaned = raw
+        val cleaned = sanitizeXmlText(raw)
             .replace(Regex("""[\\/?*\[\]:]"""), " ")
             .replace(Regex("""\s+"""), " ")
             .trim()
@@ -1494,9 +1555,9 @@ object XlsxWorkbookWriter {
         return candidate
     }
 
-    /** Formats a sheet name prefix for Excel chart formulas (always quotes safely). */
+    /** Formats a sheet name prefix for Excel chart formulas (always quotes & XML-escapes safely). */
     private fun quoteSheetRef(sheetName: String): String =
-        "'${sheetName.replace("'", "''")}'!"
+        escapeXml("'${sanitizeXmlText(sheetName).replace("'", "''")}'!")
 
     private fun contentTypesXml(totalSheets: Int, totalDrawings: Int, totalCharts: Int): String = buildString {
         append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""")
@@ -1524,7 +1585,7 @@ object XlsxWorkbookWriter {
 
     private fun workbookXml(sheetNames: List<String>): String {
         val sheets = sheetNames.mapIndexed { idx, name ->
-            """<sheet name="${escapeXml(name)}" sheetId="${idx + 1}" r:id="rId${idx + 1}"/>"""
+            """<sheet name="${escapeXml(sanitizeXmlText(name))}" sheetId="${idx + 1}" r:id="rId${idx + 1}"/>"""
         }.joinToString("")
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
@@ -1548,7 +1609,7 @@ object XlsxWorkbookWriter {
     <numFmt numFmtId="164" formatCode="#,##0"/>
     <numFmt numFmtId="165" formatCode="0.0%"/>
   </numFmts>
-  <fonts count="8">
+  <fonts count="9">
     <font><sz val="11"/><name val="Calibri"/><color rgb="FF1E293B"/></font>
     <font><b/><sz val="15"/><name val="Calibri"/><color rgb="FFFFFFFF"/></font>
     <font><sz val="11"/><name val="Calibri"/><color rgb="FF0F4C5C"/></font>
@@ -1557,6 +1618,7 @@ object XlsxWorkbookWriter {
     <font><b/><sz val="13"/><name val="Calibri"/><color rgb="FF0F4C5C"/></font>
     <font><i/><sz val="10"/><name val="Calibri"/><color rgb="FF475569"/></font>
     <font><b/><sz val="11"/><name val="Calibri"/><color rgb="FF166534"/></font>
+    <font><b/><sz val="11"/><name val="Calibri"/><color rgb="FF991B1B"/></font>
   </fonts>
   <fills count="8">
     <fill><patternFill patternType="none"/></fill>
@@ -1581,7 +1643,7 @@ object XlsxWorkbookWriter {
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="21">
+  <cellXfs count="22">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>
     <xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>
@@ -1602,7 +1664,8 @@ object XlsxWorkbookWriter {
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="0" fontId="7" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-    <xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="8" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>"""
 }

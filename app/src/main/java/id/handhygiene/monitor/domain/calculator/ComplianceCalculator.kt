@@ -227,12 +227,11 @@ object ComplianceCalculator {
         val otherSessions = sessions.filter { it.profession == Profession.OTHER }
         val otherDetails = otherSessions
             .groupBy { session ->
-                val raw = session.professionDetail?.trim().orEmpty()
-                if (raw.isEmpty()) "(belum dirinci)" else raw.lowercase(Locale.ROOT)
+                session.professionDetail?.trim()?.takeIf { it.isNotEmpty() }?.lowercase(Locale.ROOT)
             }
             .map { (key, list) ->
-                val label = if (key == "(belum dirinci)") {
-                    "Belum dirinci"
+                val label = if (key == null) {
+                    UNSPECIFIED_PROFESSION_DETAIL_LABEL
                 } else {
                     list.firstNotNullOfOrNull { it.professionDetail?.trim()?.takeIf(String::isNotEmpty) } ?: key
                 }
@@ -241,7 +240,10 @@ object ComplianceCalculator {
                     breakdown = breakdownOfSessions(list)
                 )
             }
-            .sortedBy { it.detailLabel.lowercase(Locale.ROOT) }
+            .sortedWith(
+                compareBy<ProfessionDetailCompliance> { it.detailLabel == UNSPECIFIED_PROFESSION_DETAIL_LABEL }
+                    .thenBy { it.detailLabel.lowercase(Locale.ROOT) }
+            )
 
         // Each custom profession gets its own row (Dokter | Perawat | CS | ...).
         val byProfession = reportProfessions.flatMap { profession ->
@@ -265,19 +267,29 @@ object ComplianceCalculator {
 
         val byPersonnel = sessions
             .groupBy { session ->
-                PersonnelGroupKey(
-                    personnelId = session.personnelId,
-                    profession = session.profession,
-                    professionDetail = session.professionDetail?.lowercase(Locale.ROOT),
-                    displayName = session.displayName
-                )
+                if (session.personnelId != null) {
+                    PersonnelGroupKey(
+                        personnelId = session.personnelId,
+                        profession = null,
+                        professionDetail = null,
+                        normalizedDisplayName = ""
+                    )
+                } else {
+                    PersonnelGroupKey(
+                        personnelId = null,
+                        profession = session.profession,
+                        professionDetail = session.professionDetail?.lowercase(Locale.ROOT),
+                        normalizedDisplayName = session.displayName.trim().lowercase(Locale.ROOT)
+                    )
+                }
             }
             .map { (key, list) ->
+                val latest = list.last()
                 PersonnelCompliance(
                     personnelId = key.personnelId,
-                    displayName = key.displayName,
-                    profession = key.profession,
-                    professionDetail = list.firstOrNull()?.professionDetail,
+                    displayName = latest.displayName,
+                    profession = latest.profession,
+                    professionDetail = latest.professionDetail,
                     breakdown = breakdownOfSessions(list)
                 )
             }
@@ -436,13 +448,15 @@ object ComplianceCalculator {
         }
     }
 
+    const val UNSPECIFIED_PROFESSION_DETAIL_LABEL = "Belum dirinci"
+
     fun formatPercent(value: Double?): String =
         if (value == null) "-" else String.format(Locale("id", "ID"), "%.1f%%", value)
 
     private data class PersonnelGroupKey(
         val personnelId: UUID?,
-        val profession: Profession,
+        val profession: Profession?,
         val professionDetail: String?,
-        val displayName: String
+        val normalizedDisplayName: String
     )
 }

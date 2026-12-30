@@ -79,7 +79,7 @@ class XlsxWorkbookWriterTest {
                         id = UUID.randomUUID(),
                         personnelId = drId,
                         profession = Profession.DOCTOR,
-                        room = "IGD",
+                        room = "IGD & ICU",
                         observedNameInput = "dr. Nadin",
                         observedAt = obsTime,
                         moment = WhoMoment.BEFORE_PATIENT_CONTACT,
@@ -142,7 +142,9 @@ class XlsxWorkbookWriterTest {
                 // Report MUST be anonymous: personnel name and observer name must NOT appear.
                 assertTrue("Detail sheet must NOT contain personnel name", !detailXml.contains("dr. Nadin"))
                 assertTrue("Detail sheet must contain Ruangan header", detailXml.contains(">Ruangan<"))
-                assertTrue("Detail sheet must contain room IGD", detailXml.contains(">IGD<"))
+                assertTrue("Detail sheet must contain Sesi header", detailXml.contains(">Sesi<"))
+                assertTrue("Detail sheet must contain Sesi 1", detailXml.contains(">Sesi 1<"))
+                assertTrue("Detail sheet must contain room IGD & ICU", detailXml.contains(">IGD &amp; ICU<"))
 
                 val sheet3Xml = zip.getInputStream(zip.getEntry("xl/worksheets/sheet3.xml"))
                     .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
@@ -181,7 +183,7 @@ class XlsxWorkbookWriterTest {
                 // Verify dynamic per-room sheets (7 & 8) and their charts (5..8)
                 val wbXml = zip.getInputStream(zip.getEntry("xl/workbook.xml"))
                     .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-                assertTrue("Workbook must declare R. IGD sheet", wbXml.contains("""name="R. IGD""""))
+                assertTrue("Workbook must declare R. IGD & ICU sheet", wbXml.contains("""name="R. IGD &amp; ICU""""))
                 assertTrue("Workbook must sanitize room sheet name", !wbXml.contains("ICU / Bedah: [A]"))
                 assertTrue("Room sheet 7 must exist", zip.getEntry("xl/worksheets/sheet7.xml") != null)
                 assertTrue("Room sheet 8 must exist", zip.getEntry("xl/worksheets/sheet8.xml") != null)
@@ -190,6 +192,14 @@ class XlsxWorkbookWriterTest {
                 val chart5 = zip.getInputStream(zip.getEntry("xl/charts/chart5.xml"))
                     .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
                 assertTrue("Room chart5 must not contain escaped backslash", !chart5.contains("\\\$"))
+                val chart7 = zip.getInputStream(zip.getEntry("xl/charts/chart7.xml"))
+                    .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                assertTrue("Room chart7 (R. IGD & ICU) must XML-escape ampersand in sheet ref", chart7.contains("&amp;"))
+
+                val momentsXml = zip.getInputStream(zip.getEntry("xl/worksheets/sheet4.xml"))
+                    .bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                assertTrue("Sheet 4 must show Total Peluang (5 Momen)", momentsXml.contains("Total Peluang (5 Momen)"))
+                assertTrue("Sheet 4 must show Total Evaluasi Penuh", momentsXml.contains("Total Evaluasi Penuh (5/5 Patuh)"))
             }
         } finally {
             temp.delete()

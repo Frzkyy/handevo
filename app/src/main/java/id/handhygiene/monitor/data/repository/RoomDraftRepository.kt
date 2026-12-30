@@ -77,6 +77,9 @@ class RoomDraftRepository(
         batchCommand: SaveObservationBatchCommand
     ): List<Observation> {
         require(batchCommand.items.isNotEmpty()) { "Minimal satu momen observasi harus tercatat." }
+        require(batchCommand.items.map { it.moment }.toSet().size == batchCommand.items.size) {
+            "Terdapat momen duplikat dalam satu sesi observasi."
+        }
         batchCommand.items.forEach { item ->
             if (item.handHygienePerformed) {
                 require(
@@ -94,6 +97,11 @@ class RoomDraftRepository(
         val batchId = UUID.randomUUID().toString()
 
         return database.withTransaction {
+            val existingDraft = draftDao.getById(draftId.toString())
+                ?: throw IllegalStateException("Draft tidak ditemukan atau sudah difinalisasi.")
+            val profDetail = if (batchCommand.profession == id.handhygiene.monitor.domain.model.Profession.OTHER) {
+                batchCommand.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            } else null
             val resolvedPersonnelId: String? = when {
                 batchCommand.createNewPersonnelName != null -> {
                     val cleanName = batchCommand.createNewPersonnelName.trim()
@@ -106,7 +114,7 @@ class RoomDraftRepository(
                             displayName = cleanName,
                             normalizedName = normalized,
                             profession = batchCommand.profession.code,
-                            professionDetail = batchCommand.professionDetail?.trim()?.takeIf { it.isNotEmpty() },
+                            professionDetail = profDetail,
                             isActive = true,
                             createdAtEpochMs = nowMs,
                             updatedAtEpochMs = nowMs
@@ -139,9 +147,8 @@ class RoomDraftRepository(
 
             val notes = batchCommand.notes?.trim()?.takeIf { it.isNotEmpty() }
             val rawName = batchCommand.observedNameInput?.trim()?.takeIf { it.isNotEmpty() }
-            val profDetail = batchCommand.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
             val room = batchCommand.room?.trim()?.takeIf { it.isNotEmpty() }
-            val observedAtMs = batchCommand.observedAt.toEpochMilli()
+            val observedAtMs = existingDraft.observedAtEpochMs
 
             val entities = batchCommand.items.map { item ->
                 ObservationEntity(

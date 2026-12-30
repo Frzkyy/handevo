@@ -13,6 +13,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -69,6 +70,7 @@ private fun HandHygieneRoot(container: AppContainer) {
         factory = DashboardViewModel.Factory(
             container.observationRepository,
             container.settingsRepository,
+            container.errorLogStore,
             container.timeProvider
         )
     )
@@ -79,17 +81,22 @@ private fun HandHygieneRoot(container: AppContainer) {
             container.personnelRepository,
             container.settingsRepository,
             container.nameMatcher,
+            container.errorLogStore,
             container.timeProvider
         )
     )
     val personnelVm: PersonnelViewModel = viewModel(
-        factory = PersonnelViewModel.Factory(container.personnelRepository)
+        factory = PersonnelViewModel.Factory(
+            container.personnelRepository,
+            container.errorLogStore
+        )
     )
     val historyVm: HistoryViewModel = viewModel(
         factory = HistoryViewModel.Factory(
             container.observationRepository,
             container.draftRepository,
             container.settingsRepository,
+            container.errorLogStore,
             container.timeProvider
         )
     )
@@ -98,6 +105,7 @@ private fun HandHygieneRoot(container: AppContainer) {
             container.observationRepository,
             container.settingsRepository,
             container.reportExporter,
+            container.errorLogStore,
             container.timeProvider
         )
     )
@@ -110,6 +118,7 @@ private fun HandHygieneRoot(container: AppContainer) {
                 dashboardVm.onRefreshDateBoundary()
                 monitoringVm.refreshTodayBoundary()
                 historyVm.onCheckDateBoundary()
+                reportsVm.onRefreshDateBoundary()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -193,8 +202,10 @@ private fun HandHygieneRoot(container: AppContainer) {
             composable(Routes.SETTINGS) {
                 val settingsVm: SettingsViewModel = viewModel(
                     factory = SettingsViewModel.Factory(
+                        container.appContext,
                         container.settingsRepository,
-                        container.backupManager
+                        container.backupManager,
+                        container.errorLogStore
                     )
                 )
                 SettingsScreen(
@@ -209,7 +220,9 @@ private fun HandHygieneRoot(container: AppContainer) {
                 val rawId = entry.arguments?.getString("draftId")
                 val uuid = runCatching { UUID.fromString(rawId) }.getOrNull()
                 if (uuid == null) {
-                    navController.popBackStack()
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                    }
                     return@composable
                 }
                 val draftVm: MonitoringViewModel = viewModel(
@@ -220,6 +233,7 @@ private fun HandHygieneRoot(container: AppContainer) {
                         container.personnelRepository,
                         container.settingsRepository,
                         container.nameMatcher,
+                        container.errorLogStore,
                         container.timeProvider,
                         editDraftId = uuid
                     )

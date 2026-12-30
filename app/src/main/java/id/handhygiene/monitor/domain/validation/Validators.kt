@@ -51,6 +51,9 @@ sealed interface ValidationError {
     data object GlovesRequired : ValidationError
     data object NameConfirmationRequired : ValidationError
     data class NotesTooLong(val maxLength: Int) : ValidationError
+    data class NameTooLong(val maxLength: Int) : ValidationError
+    data class ProfessionDetailTooLong(val maxLength: Int) : ValidationError
+    data class RoomTooLong(val maxLength: Int) : ValidationError
     data object BlankPersonnelName : ValidationError
 }
 
@@ -70,12 +73,21 @@ object ObservationValidator {
 
         if (draft.profession == null) {
             errors.add(ValidationError.ProfessionRequired)
-        } else if (draft.profession == Profession.OTHER && draft.professionDetail.isNullOrBlank()) {
-            errors.add(ValidationError.ProfessionDetailRequired)
+        } else if (draft.profession == Profession.OTHER) {
+            if (draft.professionDetail.isNullOrBlank()) {
+                errors.add(ValidationError.ProfessionDetailRequired)
+            } else if (draft.professionDetail.trim().length > MAX_PROFESSION_DETAIL_LENGTH) {
+                errors.add(ValidationError.ProfessionDetailTooLong(MAX_PROFESSION_DETAIL_LENGTH))
+            }
         }
 
         if (draft.room.isBlank()) {
             errors.add(ValidationError.RoomRequired)
+        } else if (draft.room.trim().length > MAX_ROOM_LENGTH) {
+            errors.add(ValidationError.RoomTooLong(MAX_ROOM_LENGTH))
+        }
+        if (draft.nameInput.trim().length > MAX_NAME_LENGTH) {
+            errors.add(ValidationError.NameTooLong(MAX_NAME_LENGTH))
         }
         if (draft.nameInput.isNotBlank() && !draft.nameConfirmedOrSkipped) {
             errors.add(ValidationError.NameConfirmationRequired)
@@ -114,12 +126,22 @@ object ObservationValidator {
 
         if (draft.profession == null) {
             errors.add(ValidationError.ProfessionRequired)
-        } else if (draft.profession == Profession.OTHER && draft.professionDetail.isNullOrBlank()) {
-            errors.add(ValidationError.ProfessionDetailRequired)
+        } else if (draft.profession == Profession.OTHER) {
+            if (draft.professionDetail.isNullOrBlank()) {
+                errors.add(ValidationError.ProfessionDetailRequired)
+            } else if (draft.professionDetail.trim().length > MAX_PROFESSION_DETAIL_LENGTH) {
+                errors.add(ValidationError.ProfessionDetailTooLong(MAX_PROFESSION_DETAIL_LENGTH))
+            }
         }
 
         if (draft.room.isBlank()) {
             errors.add(ValidationError.RoomRequired)
+        } else if (draft.room.trim().length > MAX_ROOM_LENGTH) {
+            errors.add(ValidationError.RoomTooLong(MAX_ROOM_LENGTH))
+        }
+
+        if (draft.nameInput.trim().length > MAX_NAME_LENGTH) {
+            errors.add(ValidationError.NameTooLong(MAX_NAME_LENGTH))
         }
 
         if (draft.nameInput.isNotBlank() && !draft.nameConfirmedOrSkipped) {
@@ -154,11 +176,19 @@ object PersonnelValidator {
 
     fun validate(name: String, profession: Profession, professionDetail: String): ValidationResult {
         val errors = mutableListOf<ValidationError>()
-        if (name.trim().isEmpty()) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) {
             errors.add(ValidationError.BlankPersonnelName)
+        } else if (trimmedName.length > ObservationValidator.MAX_NAME_LENGTH) {
+            errors.add(ValidationError.NameTooLong(ObservationValidator.MAX_NAME_LENGTH))
         }
-        if (profession == Profession.OTHER && professionDetail.trim().isEmpty()) {
-            errors.add(ValidationError.ProfessionDetailRequired)
+        if (profession == Profession.OTHER) {
+            val trimmedDetail = professionDetail.trim()
+            if (trimmedDetail.isEmpty()) {
+                errors.add(ValidationError.ProfessionDetailRequired)
+            } else if (trimmedDetail.length > ObservationValidator.MAX_PROFESSION_DETAIL_LENGTH) {
+                errors.add(ValidationError.ProfessionDetailTooLong(ObservationValidator.MAX_PROFESSION_DETAIL_LENGTH))
+            }
         }
         return if (errors.isEmpty()) ValidationResult.Valid else ValidationResult.Invalid(errors)
     }

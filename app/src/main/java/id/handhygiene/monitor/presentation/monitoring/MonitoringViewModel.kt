@@ -3,6 +3,7 @@ package id.handhygiene.monitor.presentation.monitoring
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import id.handhygiene.monitor.data.logging.ErrorLogStore
 import id.handhygiene.monitor.domain.calculator.ComplianceCalculator
 import id.handhygiene.monitor.domain.identity.IdentityResolutionResult
 import id.handhygiene.monitor.domain.identity.MatchCandidate
@@ -109,6 +110,7 @@ class MonitoringViewModel(
     private val personnelRepository: PersonnelRepository,
     private val settingsRepository: SettingsRepository,
     private val nameMatcher: NameMatcher,
+    private val errorLogStore: ErrorLogStore,
     private val timeProvider: TimeProvider,
     private val editDraftId: UUID? = null
 ) : ViewModel() {
@@ -124,7 +126,14 @@ class MonitoringViewModel(
         viewModelScope.launch {
             settingsRepository.settingsFlow.collect { settings ->
                 currentZone = PeriodBoundaryCalculator.safeZoneId(settings.timeZoneId)
-                _uiState.update { it.copy(activeZoneId = currentZone) }
+                _uiState.update { state ->
+                    state.copy(
+                        activeZoneId = currentZone,
+                        originalDateLabel = state.originalObservedAt?.let {
+                            PeriodBoundaryCalculator.formatLocalDateTime(it, currentZone)
+                        } ?: state.originalDateLabel
+                    )
+                }
                 refreshTodayBoundary()
             }
         }
@@ -201,7 +210,6 @@ class MonitoringViewModel(
                             identity = existingPerson,
                             rawAliasToConfirm = null
                         )
-                        !draft.observedNameInput.isNullOrBlank() -> NameSelectionState.CreateNew(draft.observedNameInput)
                         else -> NameSelectionState.Idle
                     }
                     val inputs = WhoMoment.entries.associateWith { m ->
@@ -210,6 +218,7 @@ class MonitoringViewModel(
                             glovesUsed = if (m.requiresGloves) draft.m3Gloves else null
                         )
                     }
+                    val loadedName = existingPerson?.displayName ?: draft.observedNameInput.orEmpty()
                     val dateLabel = PeriodBoundaryCalculator.formatLocalDateTime(draft.observedAt, currentZone)
                     _uiState.update {
                         it.copy(
@@ -220,15 +229,19 @@ class MonitoringViewModel(
                             profession = draft.profession,
                             professionDetail = draft.professionDetail.orEmpty(),
                             room = draft.room.orEmpty(),
-                            nameInput = existingPerson?.displayName ?: draft.observedNameInput.orEmpty(),
+                            nameInput = loadedName,
                             nameSelection = selection,
                             momentInputs = inputs,
                             notes = draft.notes.orEmpty()
                         )
                     }
+                    if (selection is NameSelectionState.Idle && loadedName.isNotBlank() && draft.profession != null) {
+                        triggerMatch(loadedName, draft.profession)
+                    }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(isLoadingDraft = false, errorMessage = err.message) }
+                    errorLogStore.record("MonitoringViewModel.loadDraft", err)
+                    _uiState.update { it.copy(isLoadingDraft = false, errorMessage = "Gagal membuka data sementara. Lihat detail di Debug Mode.") }
                 }
         }
     }
@@ -240,7 +253,11 @@ class MonitoringViewModel(
             state.copy(
                 profession = profession,
                 professionDetail = if (profession == Profession.OTHER) state.professionDetail else "",
-                nameSelection = if (changed && state.nameSelection is NameSelectionState.SelectedExisting) {
+                nameSelection = if (changed && (
+                    state.nameSelection is NameSelectionState.SelectedExisting ||
+                        state.nameSelection is NameSelectionState.CreateNew
+                    )
+                ) {
                     NameSelectionState.Idle
                 } else state.nameSelection,
                 rejectedCandidateIds = if (changed) emptySet() else state.rejectedCandidateIds,
@@ -410,12 +427,16 @@ class MonitoringViewModel(
 
     fun onSelectFromPicker(identity: PersonnelIdentity) {
         matchJob?.cancel()
+        val effectiveProfession = if (identity.profession == Profession.STUDENT) Profession.OTHER else identity.profession
+        val effectiveDetail = when (identity.profession) {
+            Profession.OTHER -> identity.professionDetail.orEmpty()
+            Profession.STUDENT -> identity.professionDetail?.takeIf { it.isNotBlank() } ?: "Mahasiswa"
+            else -> ""
+        }
         _uiState.update { state ->
             state.copy(
-                profession = identity.profession,
-                professionDetail = if (identity.profession == Profession.OTHER) {
-                    identity.professionDetail.orEmpty()
-                } else "",
+                profession = effectiveProfession,
+                professionDetail = effectiveDetail,
                 nameInput = identity.displayName,
                 nameSelection = NameSelectionState.SelectedExisting(
                     identity = identity,
@@ -494,6 +515,16 @@ class MonitoringViewModel(
         val state = _uiState.value
         if (state.isSaving || state.isSavingDraft) return
 
+        if (state.notes.length > ObservationValidator.MAX_NOTES_LENGTH) {
+            _uiState.update {
+                it.copy(
+                    validationErrors = listOf(ValidationError.NotesTooLong(ObservationValidator.MAX_NOTES_LENGTH)),
+                    errorMessage = null
+                )
+            }
+            return
+        }
+
         val (personnelId, rawName) = when (val sel = state.nameSelection) {
             is NameSelectionState.SelectedExisting -> sel.identity.id to sel.identity.displayName
             is NameSelectionState.CreateNew -> null to sel.displayName
@@ -548,10 +579,11 @@ class MonitoringViewModel(
                     }
                 }
                 .onFailure { err ->
+                    errorLogStore.record("MonitoringViewModel.onSaveDraft", err)
                     _uiState.update {
                         it.copy(
                             isSavingDraft = false,
-                            errorMessage = err.message ?: "Draft gagal disimpan."
+                            errorMessage = "Draft gagal disimpan. Lihat detail di Debug Mode."
                         )
                     }
                 }
@@ -741,10 +773,11 @@ class MonitoringViewModel(
                     }
                 }
             }.onFailure { err ->
+                errorLogStore.record("MonitoringViewModel.onConfirmSubmit", err)
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        errorMessage = err.message ?: "Finalisasi gagal. Tidak ada data yang berubah."
+                        errorMessage = "Finalisasi gagal. Tidak ada data yang berubah. Lihat detail di Debug Mode."
                     )
                 }
             }
@@ -763,6 +796,7 @@ class MonitoringViewModel(
         private val personnelRepository: PersonnelRepository,
         private val settingsRepository: SettingsRepository,
         private val nameMatcher: NameMatcher,
+        private val errorLogStore: ErrorLogStore,
         private val timeProvider: TimeProvider,
         private val editDraftId: UUID? = null
     ) : ViewModelProvider.Factory {
@@ -774,6 +808,7 @@ class MonitoringViewModel(
                 personnelRepository = personnelRepository,
                 settingsRepository = settingsRepository,
                 nameMatcher = nameMatcher,
+                errorLogStore = errorLogStore,
                 timeProvider = timeProvider,
                 editDraftId = editDraftId
             ) as T

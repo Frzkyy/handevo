@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import id.handhygiene.monitor.data.local.entity.DraftEvaluationEntity
 import id.handhygiene.monitor.data.local.entity.ObservationEntity
 import id.handhygiene.monitor.data.local.entity.ObservationWithPersonnelRow
@@ -19,12 +20,25 @@ interface PersonnelDao {
     @Query(
         """
         SELECT p.*,
-            (SELECT COUNT(*) FROM observations o WHERE o.personnel_id = p.id AND o.deleted_at_epoch_ms IS NULL) AS observation_count,
+            (SELECT COUNT(DISTINCT COALESCE(o.batch_id, o.id)) FROM observations o WHERE o.personnel_id = p.id AND o.deleted_at_epoch_ms IS NULL) AS observation_count,
             (SELECT COUNT(*) FROM personnel_name_aliases a WHERE a.personnel_id = p.id) AS alias_count
         FROM personnel_identities p
         WHERE (:includeInactive = 1 OR p.is_active = 1)
           AND (:profession IS NULL OR p.profession = :profession)
-          AND (:query = '' OR p.display_name LIKE '%' || :query || '%' OR p.normalized_name LIKE '%' || :query || '%')
+          AND (
+              :query = ''
+              OR p.display_name LIKE '%' || :query || '%' ESCAPE '\'
+              OR p.normalized_name LIKE '%' || :query || '%' ESCAPE '\'
+              OR COALESCE(p.profession_detail, '') LIKE '%' || :query || '%' ESCAPE '\'
+              OR EXISTS (
+                  SELECT 1 FROM personnel_name_aliases a
+                  WHERE a.personnel_id = p.id
+                    AND (
+                        a.raw_alias LIKE '%' || :query || '%' ESCAPE '\'
+                        OR a.normalized_alias LIKE '%' || :query || '%' ESCAPE '\'
+                    )
+              )
+          )
         ORDER BY p.is_active DESC, p.display_name COLLATE NOCASE ASC
         """
     )
@@ -70,16 +84,19 @@ interface PersonnelDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAliasIfAbsent(alias: PersonnelNameAliasEntity)
 
+    @Query("DELETE FROM personnel_name_aliases WHERE personnel_id = :personnelId")
+    suspend fun deleteAliasesFor(personnelId: String)
+
     @Query("SELECT * FROM personnel_identities ORDER BY created_at_epoch_ms ASC")
     suspend fun getAll(): List<PersonnelIdentityEntity>
 
     @Query("SELECT * FROM personnel_name_aliases ORDER BY created_at_epoch_ms ASC")
     suspend fun getAllAliases(): List<PersonnelNameAliasEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(entities: List<PersonnelIdentityEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAliases(aliases: List<PersonnelNameAliasEntity>)
 
     @Query("SELECT COUNT(*) FROM personnel_identities")
@@ -163,10 +180,10 @@ interface ObservationDao {
     @Query("SELECT * FROM observations ORDER BY observed_at_epoch_ms ASC")
     suspend fun getAllIncludingDeleted(): List<ObservationEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(entities: List<ObservationEntity>)
 
-    @Query("SELECT COUNT(*) FROM observations WHERE deleted_at_epoch_ms IS NULL")
+    @Query("SELECT COUNT(DISTINCT COALESCE(batch_id, id)) FROM observations WHERE deleted_at_epoch_ms IS NULL")
     suspend fun countActiveAll(): Int
 
     @Query("DELETE FROM observations")
@@ -213,10 +230,10 @@ interface DraftDao {
     @Query("SELECT COUNT(*) FROM draft_evaluations")
     suspend fun countAll(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(entity: DraftEvaluationEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(entities: List<DraftEvaluationEntity>)
 
     @Query("DELETE FROM draft_evaluations WHERE id = :id")

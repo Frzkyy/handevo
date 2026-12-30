@@ -20,10 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.Restore
@@ -68,6 +70,8 @@ import id.handhygiene.monitor.domain.model.Profession
 import id.handhygiene.monitor.ui.components.EmptyStatePanel
 import id.handhygiene.monitor.ui.theme.CompliantGreen
 import id.handhygiene.monitor.ui.theme.CompliantGreenContainer
+import id.handhygiene.monitor.ui.theme.NonCompliantRed
+import id.handhygiene.monitor.ui.theme.NonCompliantRedContainer
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -130,6 +134,22 @@ fun PersonnelScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                state.errorMessage?.let { err ->
+                    Surface(
+                        color = NonCompliantRedContainer,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = NonCompliantRed, modifier = Modifier.size(18.dp))
+                            Text(err, style = MaterialTheme.typography.bodySmall, color = NonCompliantRed)
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = state.query,
                     onValueChange = viewModel::onQueryChanged,
@@ -250,7 +270,10 @@ fun PersonnelScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     OutlinedTextField(
                         value = state.editorName,
                         onValueChange = viewModel::onEditorNameChanged,

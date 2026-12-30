@@ -1,5 +1,6 @@
 package id.handhygiene.monitor.presentation.monitoring
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +61,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -92,6 +96,7 @@ import id.handhygiene.monitor.ui.theme.CompliantGreen
 import id.handhygiene.monitor.ui.theme.CompliantGreenContainer
 import id.handhygiene.monitor.ui.theme.NonCompliantRed
 import id.handhygiene.monitor.ui.theme.NonCompliantRedContainer
+import java.util.Locale
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -104,6 +109,13 @@ fun MonitoringScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
+    var showDiscardDraftDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (isDraftEditMode && onNavigateBack != null) {
+        BackHandler(enabled = !state.isSaving && !state.isSavingDraft) {
+            showDiscardDraftDialog = true
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -125,7 +137,7 @@ fun MonitoringScreen(
                 },
                 navigationIcon = {
                     if (isDraftEditMode && onNavigateBack != null) {
-                        IconButton(onClick = onNavigateBack) {
+                        IconButton(onClick = { showDiscardDraftDialog = true }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = stringResource(R.string.action_back)
@@ -342,7 +354,7 @@ fun MonitoringScreen(
                                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                                     ),
-                                    modifier = Modifier.heightIn(min = 42.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 )
                             }
                         }
@@ -377,11 +389,12 @@ fun MonitoringScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     FieldErrorText(stringResource(R.string.monitoring_room_error))
                 }
-                val roomQuery = state.room.trim().lowercase()
-                val suggestedRooms = if (roomQuery.isEmpty()) {
+                val roomQuery = state.room.trim()
+                val exactRoomMatch = state.availableRooms.any { it.equals(roomQuery, ignoreCase = true) }
+                val suggestedRooms = if (roomQuery.isEmpty() || exactRoomMatch) {
                     state.availableRooms
                 } else {
-                    state.availableRooms.filter { it.lowercase().contains(roomQuery) }
+                    state.availableRooms.filter { it.contains(roomQuery, ignoreCase = true) }
                 }
                 if (suggestedRooms.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))
@@ -396,7 +409,7 @@ fun MonitoringScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         suggestedRooms.forEach { roomName ->
-                            val isSelected = state.room.trim().equals(roomName, ignoreCase = true)
+                            val isSelected = roomQuery.equals(roomName, ignoreCase = true)
                             FilterChip(
                                 selected = isSelected,
                                 onClick = { viewModel.onRoomSelectedFromChip(roomName) },
@@ -405,7 +418,7 @@ fun MonitoringScreen(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                                 ),
-                                modifier = Modifier.heightIn(min = 42.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             )
                         }
                     }
@@ -660,7 +673,7 @@ fun MonitoringScreen(
                 OutlinedButton(
                     onClick = viewModel::onRequestSubmitRecap,
                     enabled = !state.isSaving && !state.isSavingDraft,
-                    modifier = Modifier.heightIn(min = 44.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, CautionAmber.copy(alpha = 0.8f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = CautionAmber)
@@ -704,6 +717,41 @@ fun MonitoringScreen(
             onAcknowledgedChanged = viewModel::onFinalizationAcknowledgedChanged,
             onDismiss = viewModel::onDismissRecap,
             onConfirm = { viewModel.onConfirmSubmit(onCommitted = { onNavigateBack?.invoke() }) }
+        )
+    }
+
+    if (showDiscardDraftDialog && isDraftEditMode && onNavigateBack != null) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDraftDialog = false },
+            title = { Text("Keluar tanpa menyimpan?") },
+            text = {
+                Text(
+                    text = "Perubahan yang belum disimpan pada data sementara ini akan hilang. Simpan dulu atau keluar tanpa menyimpan?",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDiscardDraftDialog = false
+                        viewModel.onSaveDraft(onDraftSaved = { onNavigateBack() })
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Simpan & Keluar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDraftDialog = false
+                        onNavigateBack()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Keluar Tanpa Simpan")
+                }
+            }
         )
     }
 }
@@ -981,9 +1029,11 @@ private fun AutocompleteSuggestionsDropdown(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            var hasVisibleSuggestions = false
             when (matchResult) {
                 is IdentityResolutionResult.PrefixSuggestions -> {
                     val visible = matchResult.candidates.filterNot { it.identity.id in rejectedIds }
+                    hasVisibleSuggestions = visible.isNotEmpty()
                     visible.forEachIndexed { idx, candidate ->
                         SearchStyleSuggestionRow(query, candidate) { onSelectCandidate(candidate) }
                         if (idx < visible.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
@@ -992,6 +1042,7 @@ private fun AutocompleteSuggestionsDropdown(
                 is IdentityResolutionResult.ExactMatches -> {
                     val visible = matchResult.candidates.filterNot { it.identity.id in rejectedIds }
                     if (visible.isNotEmpty()) {
+                        hasVisibleSuggestions = true
                         Text(
                             text = stringResource(if (visible.size > 1) R.string.monitoring_match_exact_multi_title else R.string.monitoring_match_exact_title),
                             style = MaterialTheme.typography.labelLarge,
@@ -1011,6 +1062,7 @@ private fun AutocompleteSuggestionsDropdown(
                 is IdentityResolutionResult.FuzzySuggestions -> {
                     val visible = matchResult.candidates.filterNot { it.identity.id in rejectedIds }
                     if (visible.isNotEmpty()) {
+                        hasVisibleSuggestions = true
                         Text(
                             text = stringResource(R.string.monitoring_match_fuzzy_title),
                             style = MaterialTheme.typography.labelLarge,
@@ -1030,7 +1082,9 @@ private fun AutocompleteSuggestionsDropdown(
                 is IdentityResolutionResult.NoMatch, is IdentityResolutionResult.BlankInput -> Unit
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            if (hasVisibleSuggestions) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onRegisterNew).heightIn(min = 50.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1051,10 +1105,13 @@ private fun AutocompleteSuggestionsDropdown(
 @Composable
 private fun SearchStyleSuggestionRow(query: String, candidate: MatchCandidate, onClick: () -> Unit) {
     val display = candidate.identity.displayName
-    val matchIdx = display.lowercase().indexOf(query.trim().lowercase())
+    val trimmedQuery = query.trim()
+    val matchIdx = if (trimmedQuery.isNotEmpty()) {
+        display.lowercase(Locale.ROOT).indexOf(trimmedQuery.lowercase(Locale.ROOT))
+    } else -1
     val annotated = buildAnnotatedString {
-        if (matchIdx >= 0 && query.trim().isNotEmpty()) {
-            val endIdx = (matchIdx + query.trim().length).coerceAtMost(display.length)
+        if (matchIdx in 0 until display.length && trimmedQuery.isNotEmpty()) {
+            val endIdx = (matchIdx + trimmedQuery.length).coerceAtMost(display.length)
             append(display.substring(0, matchIdx))
             withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) {
                 append(display.substring(matchIdx, endIdx))

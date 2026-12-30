@@ -74,7 +74,9 @@ class RoomObservationRepository(
 
             val notes = command.notes?.trim()?.takeIf { it.isNotEmpty() }
             val rawName = command.observedNameInput?.trim()?.takeIf { it.isNotEmpty() }
-            val profDetail = command.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            val profDetail = if (command.profession == Profession.OTHER) {
+                command.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            } else null
             val room = command.room?.trim()?.takeIf { it.isNotEmpty() }
 
             if (command.existingId != null) {
@@ -147,7 +149,9 @@ class RoomObservationRepository(
 
             val notes = command.notes?.trim()?.takeIf { it.isNotEmpty() }
             val rawName = command.observedNameInput?.trim()?.takeIf { it.isNotEmpty() }
-            val profDetail = command.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            val profDetail = if (command.profession == Profession.OTHER) {
+                command.professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            } else null
             val room = command.room?.trim()?.takeIf { it.isNotEmpty() }
             val observedAtMs = command.observedAt.toEpochMilli()
 
@@ -208,7 +212,9 @@ class RoomObservationRepository(
                     displayName = cleanName,
                     normalizedName = normalized,
                     profession = profession.code,
-                    professionDetail = professionDetail?.trim()?.takeIf { it.isNotEmpty() },
+                    professionDetail = if (profession == Profession.OTHER) {
+                        professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+                    } else null,
                     isActive = true,
                     createdAtEpochMs = nowMs,
                     updatedAtEpochMs = nowMs

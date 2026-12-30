@@ -27,10 +27,16 @@ class RoomPersonnelRepository(
         includeInactive: Boolean
     ): Flow<List<PersonnelSummary>> =
         dao.observeSummaries(
-            query = query.trim(),
+            query = escapeLikeQuery(query.trim()),
             profession = professionFilter?.code,
             includeInactive = includeInactive
         ).map { rows -> rows.map { it.toDomain() } }
+
+    private fun escapeLikeQuery(input: String): String =
+        input
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
 
     override suspend fun getById(id: UUID): PersonnelIdentity? =
         dao.getById(id.toString())?.toDomain()
@@ -67,7 +73,9 @@ class RoomPersonnelRepository(
             displayName = cleanName,
             normalizedName = normalized,
             profession = profession.code,
-            professionDetail = professionDetail?.trim()?.takeIf { it.isNotEmpty() },
+            professionDetail = if (profession == Profession.OTHER) {
+                professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            } else null,
             isActive = true,
             createdAtEpochMs = now,
             updatedAtEpochMs = now
@@ -92,10 +100,27 @@ class RoomPersonnelRepository(
             displayName = cleanName,
             normalizedName = normalized,
             profession = profession.code,
-            professionDetail = professionDetail?.trim()?.takeIf { it.isNotEmpty() },
+            professionDetail = if (profession == Profession.OTHER) {
+                professionDetail?.trim()?.takeIf { it.isNotEmpty() }
+            } else null,
             updatedAtEpochMs = now
         )
         dao.update(updated)
+        if (existing.profession != profession.code) {
+            val existingAliases = dao.getAliasesFor(existing.id)
+            if (existingAliases.isNotEmpty()) {
+                dao.deleteAliasesFor(existing.id)
+                val seenNormalized = mutableSetOf(normalized)
+                existingAliases.forEach { alias ->
+                    val renormalized = normalizer.normalize(alias.rawAlias, profession).normalizedKey
+                    if (renormalized.isNotEmpty() && seenNormalized.add(renormalized)) {
+                        dao.insertAliasIfAbsent(
+                            alias.copy(normalizedAlias = renormalized)
+                        )
+                    }
+                }
+            }
+        }
         return updated.toDomain()
     }
 

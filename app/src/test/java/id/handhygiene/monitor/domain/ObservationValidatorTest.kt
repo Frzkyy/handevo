@@ -129,4 +129,21 @@ class ObservationValidatorTest {
         val result = PersonnelValidator.validateDisplayName("   ")
         assertTrue(result is ValidationResult.Invalid)
     }
+
+    @Test
+    fun rejectsOverlongRoomNameAndProfessionDetail() {
+        val draft = ObservationEvaluationDraft(
+            profession = Profession.OTHER,
+            professionDetail = "a".repeat(ObservationValidator.MAX_PROFESSION_DETAIL_LENGTH + 1),
+            room = "r".repeat(ObservationValidator.MAX_ROOM_LENGTH + 1),
+            nameInput = "n".repeat(ObservationValidator.MAX_NAME_LENGTH + 1),
+            nameConfirmedOrSkipped = true,
+            moments = completeMoments(),
+            notes = ""
+        )
+        val res = ObservationValidator.validateEvaluation(draft) as ValidationResult.Invalid
+        assertTrue(res.errors.any { it is ValidationError.ProfessionDetailTooLong })
+        assertTrue(res.errors.any { it is ValidationError.RoomTooLong })
+        assertTrue(res.errors.any { it is ValidationError.NameTooLong })
+    }
 }

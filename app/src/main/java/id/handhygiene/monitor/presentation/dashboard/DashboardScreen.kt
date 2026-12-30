@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.Settings
@@ -41,7 +42,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,7 +90,7 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showAboutDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -155,6 +156,23 @@ fun DashboardScreen(
                 onPeriodSelected = viewModel::onPeriodSelected
             )
 
+            state.errorMessage?.let { err ->
+                Surface(
+                    color = NonCompliantRedContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = NonCompliantRed)
+                        Text(err, style = MaterialTheme.typography.bodyMedium, color = NonCompliantRed)
+                    }
+                }
+            }
+
             val roomChips = (state.availableRooms + listOfNotNull(state.selectedRoom))
                 .distinctBy { it.lowercase() }
             if (roomChips.isNotEmpty()) {
@@ -178,7 +196,7 @@ fun DashboardScreen(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        modifier = Modifier.heightIn(min = 42.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                     roomChips.forEach { roomName ->
                         val isSelected = state.selectedRoom?.equals(roomName, ignoreCase = true) == true
@@ -195,7 +213,7 @@ fun DashboardScreen(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary,
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                             ),
-                            modifier = Modifier.heightIn(min = 42.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }

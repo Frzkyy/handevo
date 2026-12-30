@@ -41,28 +41,34 @@ class ReportExporter(
         val report = ComplianceCalculator.calculate(records, timeRange, zoneId)
 
         val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
-        // Clean up stale cached exports older than 24 hours.
-        val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+        // Clean up stale cached exports older than 2 hours.
+        val cutoff = timeProvider.now().toEpochMilli() - 2L * 60 * 60 * 1000
         exportsDir.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
 
         val fileStamp = generatedAt.atZone(zoneId).format(PeriodBoundaryCalculator.FILE_TIMESTAMP_FORMATTER)
-        val fileName = "Laporan_Kebersihan_Tangan_${fileStamp}.xlsx"
+        val uniqueSuffix = UUID.randomUUID().toString().take(6)
+        val displayFileName = "Laporan_Kebersihan_Tangan_${fileStamp}.xlsx"
+        val cacheFileName = "Laporan_Kebersihan_Tangan_${fileStamp}_${uniqueSuffix}.xlsx"
         val tempFile = File(exportsDir, "tmp_${UUID.randomUUID()}.xlsx")
 
-        XlsxWorkbookWriter.writeAndValidate(
-            file = tempFile,
-            data = XlsxWorkbookWriter.WorkbookData(
-                records = records,
-                report = report,
-                timeRange = timeRange,
-                settings = settings,
-                generatedAt = generatedAt,
-                zoneId = zoneId
+        try {
+            XlsxWorkbookWriter.writeAndValidate(
+                file = tempFile,
+                data = XlsxWorkbookWriter.WorkbookData(
+                    records = records,
+                    report = report,
+                    timeRange = timeRange,
+                    settings = settings,
+                    generatedAt = generatedAt,
+                    zoneId = zoneId
+                )
             )
-        )
+        } catch (t: Throwable) {
+            tempFile.delete()
+            throw t
+        }
 
-        val finalFile = File(exportsDir, fileName)
-        if (finalFile.exists()) finalFile.delete()
+        val finalFile = File(exportsDir, cacheFileName)
         val moved = tempFile.renameTo(finalFile)
         val targetFile = if (moved) finalFile else tempFile
 
@@ -79,7 +85,7 @@ class ReportExporter(
 
         GeneratedExportFile(
             file = targetFile,
-            fileName = fileName,
+            fileName = displayFileName,
             shareUri = shareUri,
             rowCount = report.overall.total
         )
@@ -92,7 +98,7 @@ class ReportExporter(
     ): GeneratedExportFile = withContext(Dispatchers.IO) {
         val generated = generateTempReport(timeRange, settings)
         val resolver = context.contentResolver
-        val stream = resolver.openOutputStream(destinationUri, "w")
+        val stream = resolver.openOutputStream(destinationUri, "wt")
             ?: throw IllegalStateException("Tidak dapat membuka lokasi penyimpanan yang dipilih.")
         stream.use { out ->
             FileInputStream(generated.file).use { input ->

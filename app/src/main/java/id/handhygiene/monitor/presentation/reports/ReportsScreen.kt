@@ -186,6 +186,28 @@ fun ReportsScreen(
                     }
                 }
 
+                is ExportStatus.Shared -> {
+                    Surface(
+                        color = CompliantGreenContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, CompliantGreen.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, tint = CompliantGreen)
+                            Text(
+                                text = stringResource(R.string.reports_success_shared, status.fileName),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
                 is ExportStatus.Cancelled -> {
                     Surface(
                         color = CautionAmberContainer,
